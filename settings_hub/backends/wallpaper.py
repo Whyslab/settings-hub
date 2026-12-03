@@ -274,12 +274,6 @@ class Backend:
     def queue_theme(self, mode: str, on_done) -> None:
         self.workers.submit(THEME_WORKER, lambda: self.set_theme(mode), on_done, key="mode")
 
-    def queue_theme_status(self, on_done: Callable[[str | None], None]) -> None:
-        def done(result, error) -> None:
-            on_done(None if error is not None else result)
-
-        self.workers.submit(THEME_WORKER, self.theme_mode, done, key="status")
-
     def picker_argv(self) -> list[str]:
         return [str(self.paths.script), "pick"]
 
@@ -334,6 +328,7 @@ def _nonempty(path: Path) -> bool:
 
 class WallpaperApplier:
     """History backend "wallpaper": the picture on each target and random mode."""
+    late = None  # History sets it: called when the queued write ends (error or None)
 
     def __init__(self, backend: Backend) -> None:
         self.backend = backend
@@ -366,8 +361,11 @@ class WallpaperApplier:
             return errors
 
         def done(errors, error) -> None:
-            for message in ([str(error)] if error is not None else errors or []):
+            messages = [str(error)] if error is not None else errors or []
+            for message in messages:
                 log.warning("history wallpaper: %s", message)
+            if self.late is not None:
+                self.late(set(values), "; ".join(messages) or None)
             self.backend.notify_external(set(values))
 
         self.backend.workers.submit(WORKER, job, done, key=object())  # never coalesced
@@ -375,6 +373,7 @@ class WallpaperApplier:
 
 class ThemeApplier:
     """History backend "theme": wallpaper-theme's mode."""
+    late = None  # History sets it: called when the queued write ends (error or None)
 
     def __init__(self, backend: Backend) -> None:
         self.backend = backend
@@ -390,8 +389,12 @@ class ThemeApplier:
             raise RuntimeError(f"{self.backend.paths.theme} not found")
 
         def done(change, error) -> None:
-            if error is not None or not change.ok:
-                log.warning("history theme: %s", error or change.message)
+            failed = error if error is not None else (
+                None if change.ok else change.message or "theme")
+            if failed is not None:
+                log.warning("history theme: %s", failed)
+            if self.late is not None:
+                self.late({THEME_KEY}, failed)
             self.backend.notify_external({THEME_KEY})
 
         self.backend.queue_theme(mode, done)

@@ -158,6 +158,9 @@ class Window(Gtk.ApplicationWindow):
         self.set_hide_on_close(True)
         self.set_decorated(False)
         self.history = history
+        history.partial_prefix = strings.HISTORY_PARTIAL_PREFIX
+        history.late_prefix = strings.HISTORY_LATE_PREFIX
+        history.on_late = self._late_failure
         self.ctx = pages.Context(history, workers, self.show_status, self.undo_last,
                                  dict(backends or {}), self.settings, self.return_to,
                                  self.undo_group, self.redo_last,
@@ -617,11 +620,19 @@ class Window(Gtk.ApplicationWindow):
             self._reverting = False
             self.history.finish(plan, quick)
 
+    def _late_failure(self, backend: str, error: str) -> None:
+        """A revert's queued write failed after it was counted done (History logged
+        what is really there; Ctrl+Z tries again)."""
+        self.show_status(strings.HISTORY_LATE_FAILED.format(
+            error=f"{strings.BACKENDS.get(backend, backend)}: {error}"))
+        self._refresh_page()
+
     def _executed(self, plan, result) -> None:
         if result.errors:
             detail = "; ".join(f"{strings.BACKENDS.get(b, b)}: {m}"
                                for b, m in result.errors.items())
-            self.show_status(strings.HISTORY_APPLY_FAILED.format(error=detail))
+            text = strings.HISTORY_PARTLY if result.applied else strings.HISTORY_APPLY_FAILED
+            self.show_status(text.format(error=detail))
         elif result.applied:
             label = ", ".join(g.label for g in plan.groups if g.id not in result.skipped)
             done = (strings.HISTORY_REDONE if plan.link.startswith("redo:")

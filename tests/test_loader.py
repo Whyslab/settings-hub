@@ -65,11 +65,6 @@ def test_env_variable_selects_the_directory(home, monkeypatch, tmp_path):
     monkeypatch.setenv("SETTINGS_HUB_SCREEN_SLEEP_DIR", str(copy))
     ss = loader.load_screen_sleep()
     assert ss.directory == copy
-    assert not ss.changed_on_disk()
-    (copy / "idle.py").write_text((copy / "idle.py").read_text() + "\n")
-    import os
-    os.utime(copy / "idle.py", (1, 1))
-    assert ss.changed_on_disk()
 
 
 def test_missing_or_broken_module_is_a_load_error(home, tmp_path):

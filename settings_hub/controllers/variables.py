@@ -16,7 +16,6 @@ import logging
 from typing import Any, Protocol
 
 from .. import strings
-from ..variables import Var
 from ..variables import backend as hypr
 from ..variables import get as get_var
 
@@ -166,6 +165,3 @@ class Controller:
         if ok:
             self.view.status(strings.VAR_RESET_DONE)
 
-
-def options_of(vars_: list[Var]) -> list[str]:
-    return [v.option for v in vars_]

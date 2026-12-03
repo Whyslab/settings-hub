@@ -58,23 +58,9 @@ class ScreenSleep:
     idle: types.ModuleType
     night: types.ModuleType
     directory: Path
-    mtimes: dict[str, float]
 
     def config_exists(self) -> bool:
         return Path(self.common.CONFIG_FILE).exists()
-
-    def changed_on_disk(self) -> bool:
-        return _mtimes(self.directory, SS_MODULES) != self.mtimes
-
-
-def _mtimes(directory: Path, names: tuple[str, ...]) -> dict[str, float]:
-    out = {}
-    for name in names:
-        try:
-            out[name] = (directory / f"{name}.py").stat().st_mtime
-        except OSError:
-            out[name] = -1.0
-    return out
 
 
 def _package(name: str, path: list[str]) -> types.ModuleType:
@@ -90,7 +76,6 @@ def load_screen_sleep(directory: Path | str | None = None) -> ScreenSleep:
     for name in SS_MODULES:
         if not (directory / f"{name}.py").is_file():
             raise LoadError(f"{directory / name}.py not found")
-    mtimes = _mtimes(directory, SS_MODULES)
     saved = {name: sys.modules.get(name) for name in SS_MODULES}
     # A fresh private package each time: reloading after an update gets new code.
     for name in [m for m in sys.modules if m == SS_PACKAGE or m.startswith(SS_PACKAGE + ".")]:
@@ -122,7 +107,7 @@ def load_screen_sleep(directory: Path | str | None = None) -> ScreenSleep:
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = previous
-    return ScreenSleep(loaded["common"], loaded["idle"], loaded["night"], directory, mtimes)
+    return ScreenSleep(loaded["common"], loaded["idle"], loaded["night"], directory)
 
 
 def load_rofi_module(dotted: str, directory: Path | str | None = None) -> types.ModuleType:

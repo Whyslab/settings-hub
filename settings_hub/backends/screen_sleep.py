@@ -308,7 +308,7 @@ class Backend:
 
 class ConfigApplier:
     """History backend "screen-sleep": fields of config.json."""
-
+    late = None  # History sets it: called when the queued write ends (error or None)
     queued = True  # apply() only queues the write; a read right after sees the old file
 
     def __init__(self, backend: Backend) -> None:
@@ -325,6 +325,8 @@ class ConfigApplier:
         def done(_result, error) -> None:
             if error is not None:
                 log.warning("history write: %s", error)
+            if self.late is not None:
+                self.late(keys, error)
             self.backend.notify_external(keys)
 
         self.backend.queue_write(values, done, origin="history")
@@ -351,7 +353,7 @@ class NightApplier:
 
 class CaffeineApplier:
     """History backend "caffeine": the stay-awake switch."""
-
+    late = None  # History sets it: called when the queued write ends (error or None)
     queued = True  # like ConfigApplier: a read right after apply() is too early
 
     def __init__(self, backend: Backend) -> None:
@@ -363,9 +365,14 @@ class CaffeineApplier:
     def apply(self, values: dict[str, Any]) -> None:
         if CAFFEINE_KEY not in values:
             return
-        self.backend.queue_caffeine(
-            bool(values[CAFFEINE_KEY]),
-            lambda *_: self.backend.notify_external({CAFFEINE_KEY}))
+        def done(result, error) -> None:
+            failed = error if error is not None else (
+                result[1] or "caffeine" if result and not result[0] else None)
+            if self.late is not None:
+                self.late({CAFFEINE_KEY}, failed)
+            self.backend.notify_external({CAFFEINE_KEY})
+
+        self.backend.queue_caffeine(bool(values[CAFFEINE_KEY]), done)
 
 
 def register(history, backend: Backend) -> None:

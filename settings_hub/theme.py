@@ -182,10 +182,6 @@ class Theme:
         value = self._gnome.get_string("color-scheme") if self._gnome else ""
         self._set_scheme(_GNOME.get(value, Gtk.InterfaceColorScheme.DEFAULT))
 
-    def is_dark(self) -> bool:
-        return self.settings.get_property(
-            "gtk-interface-color-scheme") == Gtk.InterfaceColorScheme.DARK
-
     @staticmethod
     def _on_css_error(_provider, section, error) -> None:
         log.warning("base.css: %s at %s", error.message, section.to_string())

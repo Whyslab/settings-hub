@@ -28,6 +28,16 @@ reverts one more change back, each redo puts the last reverted one back. Their
 groups carry a link ("undo:<group>" or "redo:<group>") so the stacks can be
 rebuilt from the journal alone; any other group (a change, the History page's
 "undo these" or "return to") is a new change and empties the redo stack.
+
+Honest results: a revert that worked only in part is logged with
+`partial_prefix` and without the undo/redo link, as a change of its own: an
+undone group stays on the undo stack (Ctrl+Z first takes the half back), a
+redone one leaves the redo stack (the History page can still put it back). An
+applier that only queues its write (set `late = None` on it) calls
+`late(keys, error)` when that write ends, error None on success: each write a
+revert sent is settled once. A failed one is logged with `late_prefix` as the
+value really there -- so the next Ctrl+Z tries again -- and `on_late` tells the
+window. Writes nobody sent through a revert (a mode, a page) only settle.
 """
 
 from __future__ import annotations
@@ -155,11 +165,43 @@ class History:
         self.keep = keep
         self._clock = clock
         self._appliers: dict[str, Applier] = {}
+        # set by the window (the words live in strings.py)
+        self.partial_prefix = ""
+        self.late_prefix = ""
+        self.on_late: Callable[[str, str], None] | None = None  # (backend, error)
+        self._sent: dict[tuple[str, str], tuple[str, Any]] = {}  # -> (label, value) last applied
 
     # ---- appliers -------------------------------------------------------
 
     def register(self, backend: str, applier: Applier) -> None:
         self._appliers[backend] = applier
+        if hasattr(applier, "late"):  # it queues its write: let it report a failure later
+            applier.late = lambda keys, error, b=backend: self.late_failure(b, keys, error)
+
+    def late_failure(self, backend: str, keys: Iterable[str], error: object) -> None:
+        """A queued write ended (GTK thread). Error None: done, forget it. Else,
+        for what a revert sent: log the value really there, so the next Ctrl+Z
+        tries again, and tell the window."""
+        sent = {k: self._sent.pop((backend, k)) for k in keys if (backend, k) in self._sent}
+        applier = self._appliers.get(backend)
+        if error is None or not sent or applier is None:
+            return
+        try:
+            now = applier.read(list(sent))
+        except Exception:  # cannot tell what is there: log nothing rather than guess
+            now = {}
+        items = []
+        for key, (label, value) in sent.items():
+            if key in now and now[key] is not None:
+                if self.late_prefix:
+                    label = f"{self.late_prefix}: {label}"
+                items.append((backend, key, label, value, now[key]))
+        try:
+            self.record(items)
+        except OSError:  # the journal is unwritable: still say what happened
+            pass
+        if self.on_late is not None:
+            self.on_late(backend, str(error))
 
     def applier(self, backend: str) -> Applier | None:
         return self._appliers.get(backend)
@@ -363,7 +405,13 @@ class History:
             result.errors.update(other.errors)
             result.log.extend(other.log)
         if result.log:
-            result.group = self.record(result.log, link=plan.link)
+            link, log = plan.link, result.log
+            if result.errors:  # half a revert is not the revert: no link, said so
+                link = ""
+                if self.partial_prefix:
+                    log = [(b, k, f"{self.partial_prefix}: {plan.labels[(b, k)]}", before, after)
+                           for b, k, _label, before, after in log]
+            result.group = self.record(log, link=link)
         return result
 
     def carry_out(self, plan: Plan, skip: Iterable[str] = (),
@@ -408,6 +456,7 @@ class History:
                 continue
             result.applied[backend] = values
             for key, value in values.items():
+                self._sent[(backend, key)] = (plan.labels[(backend, key)], value)
                 label = plan.labels[(backend, key)]
                 if plan.label_prefix:
                     label = f"{plan.label_prefix}: {label}"

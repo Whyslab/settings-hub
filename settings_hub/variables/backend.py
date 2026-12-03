@@ -32,7 +32,6 @@ import json
 import logging
 import os
 import subprocess
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -40,6 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import sysutil
 from ..hypr import lua_str
 from ..workers import Workers
 from . import VARS, Var
@@ -61,8 +61,7 @@ Runner = Callable[[list[str]], Result]
 
 # Parsed output must not depend on the session's language; odd bytes in a
 # device or network name must not raise (UnicodeDecodeError is no OSError).
-def c_locale() -> dict[str, str]:
-    return {**os.environ, "LC_ALL": "C.UTF-8"}  # English words, UTF-8 names; read now
+c_locale = sysutil.c_locale
 
 
 def _run(argv: list[str]) -> Result:
@@ -481,10 +480,6 @@ class Backend:
         except OSError as exc:
             log.warning("variables %s: %s", path, exc)
 
-    def queue_apply(self, values: dict[str, Any],
-                     on_done: Callable[[ApplyResult, BaseException | None], None]) -> None:
-        self.workers.submit(WORKER, lambda: self.apply_now(values), on_done)
-
     # ---- History's view --------------------------------------------------
 
     def read(self, keys: list[str]) -> dict[str, Any]:
@@ -552,16 +547,8 @@ def _close(a: Any, b: Any) -> bool:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(text)
-            os.replace(tmp, path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+    try:  # 0600 as mkstemp left it before the helper existed
+        sysutil.write_atomic(path, text, mode=0o600, follow_links=False)
     except OSError as exc:  # a read-only config dir must not break the page
         log.warning("writing %s: %s", path, exc)
 

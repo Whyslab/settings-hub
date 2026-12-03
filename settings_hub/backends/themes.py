@@ -216,6 +216,7 @@ class Backend:
 
 class ThemesApplier:
     """History backend "themes": the system theme, per-program themes, wallpapers."""
+    late = None  # History sets it: called when the queued write ends (error or None)
 
     def __init__(self, backend: Backend) -> None:
         self.backend = backend
@@ -251,8 +252,11 @@ class ThemesApplier:
             return errors
 
         def done(errors, error) -> None:
-            for message in ([str(error)] if error is not None else errors or []):
+            messages = [str(error)] if error is not None else errors or []
+            for message in messages:
                 log.warning("history themes: %s", message)
+            if self.late is not None:
+                self.late(set(values), "; ".join(messages) or None)
             self.backend.notify_external(set(values))
 
         self.backend.queue(job, done)

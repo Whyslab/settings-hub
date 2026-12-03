@@ -415,3 +415,103 @@ def test_a_split_revert_runs_each_applier_once_and_records_once(hist):
     result = hist.finish(plan, rest, quick)
     assert set(result.applied) == {"slow", "plain"}
     assert len(hist.entries()) == before + 2
+
+
+# ---- honest results ----------------------------------------------------------
+
+def test_a_partial_undo_leaves_the_group_on_the_undo_stack(hist):
+    a, b = FakeBackend({"x": 1}), FailingBackend({"y": 1})
+    hist.register("a", a)
+    hist.register("b", b)
+    hist.partial_prefix = "partly"
+    a.values["x"], b.values["y"] = 2, 2
+    gid = hist.record([("a", "x", "X", 1, 2), ("b", "y", "Y", 1, 2)])
+    result = hist.execute(hist.plan_undo_last("undo"))
+    assert result.errors and result.applied == {"a": {"x": 1}}
+    undo, redo = hist.stacks()
+    # the half-revert is a change of its own; the original group is not "undone"
+    assert [g.id for g in undo] == [gid, result.group] and redo == []
+    assert hist.groups()[-1].label == "partly: X"
+    # Ctrl+Z puts back what the half-revert did, then the whole change again
+    hist.execute(hist.plan_undo_last("undo"))
+    assert a.values["x"] == 2
+
+
+def test_a_full_undo_still_moves_the_group_to_redo(hist):
+    a = FakeBackend({"x": 1})
+    hist.register("a", a)
+    a.values["x"] = 2
+    gid = hist.record([("a", "x", "X", 1, 2)])
+    hist.execute(hist.plan_undo_last("undo"))
+    undo, redo = hist.stacks()
+    assert undo == [] and [g.id for g in redo] == [gid]
+
+
+class QueuedBackend(FakeBackend):
+    """apply() only queues, like the file-writing appliers; fail() plays the worker."""
+
+    late = None
+
+    def apply(self, values):
+        self.queued = dict(values)
+
+    def fail(self):
+        self.late(set(self.queued), "disk full")
+
+
+def test_a_queued_write_that_fails_later_is_logged_and_said(hist):
+    q = QueuedBackend({"x": 2})
+    hist.register("q", q)
+    said = []
+    hist.on_late = lambda backend, error: said.append((backend, error))
+    hist.late_prefix = "not back"
+    gid = hist.record([("q", "x", "X", 1, 2)])
+    hist.execute(hist.plan_undo_last("undo"))  # counted done: the write is only queued
+    q.fail()  # x is still 2
+    assert said == [("q", "disk full")]
+    last = hist.groups()[-1]
+    assert last.label == "not back: X"
+    assert (last.entries[0].before, last.entries[0].after) == (1, 2)
+    # the next Ctrl+Z tries the value again
+    plan = hist.plan_undo_last("undo")
+    assert plan.targets == {("q", "x"): 1} and plan.groups[0].id != gid
+
+
+def test_a_late_failure_after_the_value_arrived_logs_nothing(hist):
+    q = QueuedBackend({"x": 2})
+    hist.register("q", q)
+    hist.record([("q", "x", "X", 1, 2)])
+    hist.execute(hist.plan_undo_last("undo"))
+    q.values["x"] = 1  # it did get there (a second write, say)
+    n = len(hist.groups())
+    q.fail()
+    assert len(hist.groups()) == n
+
+
+def test_a_settled_write_leaves_nothing_for_a_later_failure(hist):
+    """A mode or a page writes through the same applier later: its failure is
+    not a revert's, so History neither logs nor tells anything."""
+    q = QueuedBackend({"x": 2})
+    hist.register("q", q)
+    said = []
+    hist.on_late = lambda backend, error: said.append(error)
+    hist.record([("q", "x", "X", 1, 2)])
+    hist.execute(hist.plan_undo_last("undo"))
+    q.late({"x"}, None)  # the revert's write went fine
+    n = len(hist.groups())
+    q.values["x"] = 5
+    q.fail()  # a mode's write failing afterwards
+    assert said == [] and len(hist.groups()) == n
+
+
+def test_a_partial_return_to_is_said_and_prefixed(hist):
+    a, b = FakeBackend({"x": 1}), FailingBackend({"y": 1})
+    hist.register("a", a)
+    hist.register("b", b)
+    hist.partial_prefix = "partly"
+    first = hist.record([("a", "x", "X", 0, 1)])
+    a.values["x"], b.values["y"] = 2, 2
+    hist.record([("a", "x", "X", 1, 2), ("b", "y", "Y", 1, 2)])
+    result = hist.execute(hist.plan_return_to(first, "back"))
+    assert result.errors and result.applied
+    assert hist.groups()[-1].label == "partly: X"

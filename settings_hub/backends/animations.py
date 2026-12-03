@@ -319,6 +319,7 @@ class Backend:
 
 class AnimationsApplier:
     """History backend "animations": the preset and the tuning on top of it."""
+    late = None  # History sets it: called when the queued write ends (error or None)
 
     def __init__(self, backend: Backend) -> None:
         self.backend = backend
@@ -332,6 +333,8 @@ class AnimationsApplier:
         def done(_change, error) -> None:
             if error is not None:
                 log.warning("history animations: %s", error)
+            if self.late is not None:
+                self.late(set(values), error)
             self.backend.notify_external(set(values))
 
         self.backend.queue_write(values, done)
