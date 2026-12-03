@@ -103,3 +103,23 @@ def test_workers_one_thread_per_backend():
     ws.submit("night", lambda: None, on_done=lambda r, e: done.set())
     assert done.wait(2)
     ws.stop_all(1)
+
+
+def test_a_job_that_exits_does_not_stop_the_worker():
+    import threading
+
+    from settings_hub.workers import Worker
+
+    done = threading.Event()
+    got = []
+    worker = Worker("t", dispatch=lambda fn: fn())
+    worker.submit(lambda: (_ for _ in ()).throw(SystemExit(3)),
+                  lambda r, e: got.append(type(e).__name__))
+    worker.submit(lambda: 42, lambda r, e: (got.append(r), done.set()), key="second")
+    assert done.wait(5)
+    assert got == ["SystemExit", 42]
+    import time
+    deadline = time.monotonic() + 5  # on_done runs just before the latch drops
+    while worker.busy() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not worker.busy()

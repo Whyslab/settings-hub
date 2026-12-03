@@ -46,7 +46,7 @@ class AutostartPage(Page):
         self._saving = False
 
         self.banner = self.add_group(Group())
-        self.banner.add(Row(strings.AUTO_NOT_LOADED))
+        self.banner.add(Row(strings.AUTO_NOT_LOADED)).title_label.add_css_class("sh-warning")
         self.banner.set_visible(False)
 
         self.own_group = self.add_group(Group(strings.AUTO_OWN_GROUP, strings.AUTO_OWN_NOTE))

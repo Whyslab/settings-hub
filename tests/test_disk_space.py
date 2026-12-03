@@ -244,12 +244,12 @@ def test_page_words():
     pytest.importorskip("gi")
     from settings_hub.pages import system
 
-    assert system.size_text(155 * 1024 ** 3) == "155.0 ГБ"
+    assert system.size_text(155 * 1024 ** 3) == "155,0 ГБ"
     assert system.size_text(327 * 1024 ** 2) == "327 МБ"
     assert system.size_text(12 * 1024) == "12 КБ"
-    assert system.size_text(int(1023.7 * 1024 ** 2)) == "1.0 ГБ"
+    assert system.size_text(int(1023.7 * 1024 ** 2)) == "1,0 ГБ"
     assert system.size_text(int(1023.8 * 1024)) == "1 МБ"
-    assert system.size_text(4 * 1024 ** 4) == "4.0 ТБ"
+    assert system.size_text(4 * 1024 ** 4) == "4,0 ТБ"
     assert system.folder_name(Path("/h/.local")) == "Данные программ"
     assert system.folder_name(Path("/h/stuff")) == "stuff"
     assert system.short_path(Path("/h/u/.local"), Path("/h/u")) == "~/.local"

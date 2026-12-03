@@ -12,10 +12,13 @@ run on the GTK thread. Tests inject a plain function instead.
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 Done = Callable[[Any, BaseException | None], None]
 Dispatch = Callable[[Callable[[], None]], None]
@@ -81,14 +84,18 @@ class Worker:
             result: Any = None
             error: BaseException | None = None
             try:
-                result = fn()
-            except Exception as exc:  # handed to the callback, never kills the thread
-                error = exc
-            if on_done is not None:
-                self._dispatch(lambda r=result, e=error, cb=on_done: cb(r, e))
-            with self._cond:
-                self._busy = False
-                self._cond.notify_all()
+                try:
+                    result = fn()
+                except BaseException as exc:  # handed to the callback, never kills the thread
+                    error = exc  # (a loaded module's sys.exit() too)
+                if on_done is not None:
+                    self._dispatch(lambda r=result, e=error, cb=on_done: cb(r, e))
+            except Exception:  # noqa: BLE001 - a broken dispatch must not stop the queue
+                log.exception("worker %s: could not hand back a result", self.name)
+            finally:
+                with self._cond:
+                    self._busy = False
+                    self._cond.notify_all()
 
 
 class Workers:

@@ -27,19 +27,19 @@ COUNT_EVERY_S = 600  # du again on showing the page at most this often
 
 
 def _gib(kib: int) -> str:
-    return f"{kib / 1024 / 1024:.1f}"
+    return strings.decimal(kib / 1024 / 1024)
 
 
 def size_text(value: int) -> str:
     """Bytes in the unit people read (strings.SYS_GB, SYS_MB...)."""
     # by the rounded number: 1023.7 MiB is 1.0 GiB, not 1024 MiB
     if round(value / 1024 ** 3, 1) >= 1024:
-        return strings.SYS_TB.format(n=value / 1024 ** 4)
+        return strings.SYS_TB.format(n=strings.decimal(value / 1024 ** 4))
     if round(value / 1024 ** 2) >= 1024:
-        return strings.SYS_GB.format(n=value / 1024 ** 3)
+        return strings.SYS_GB.format(n=strings.decimal(value / 1024 ** 3))
     if round(value / 1024) >= 1024:
-        return strings.SYS_MB.format(n=value / 1024 ** 2)
-    return strings.SYS_KB.format(n=value / 1024)
+        return strings.SYS_MB.format(n=strings.decimal(value / 1024 ** 2, 0))
+    return strings.SYS_KB.format(n=strings.decimal(value / 1024, 0))
 
 
 def mount_name(mount: disk_space.Mount) -> str:
@@ -193,7 +193,7 @@ class SystemPage(Page):
             self._set("memory", "—", "")
         if info.temperature_c is not None:
             self._set("temperature", strings.SYS_TEMPERATURE_VALUE.format(
-                celsius=info.temperature_c))
+                celsius=strings.decimal(info.temperature_c)))
         else:
             self._set("temperature", "—", "")
         self._set("uptime", _uptime(info.uptime_s), "")

@@ -7,6 +7,7 @@ back; a started copy is shown as running until the unit ends.
 import json
 import os
 import subprocess
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import ROOT
@@ -21,7 +22,12 @@ def test_backups_page(tmp_path, xvfb):  # noqa: F811
     state.mkdir(parents=True)
     data = tmp_path / "bm"
     data.mkdir()
-    (data / "status.json").write_text(json.dumps(STATUS))
+    # fresh dates: with the fixture's fixed ones the page rightly says "no copy for days"
+    now = datetime.now(UTC)
+    fresh = {**STATUS, "updated": f"{now - timedelta(hours=2):%Y-%m-%dT%H:%M:%SZ}",
+             "start": f"{datetime.now() - timedelta(hours=2):%Y-%m-%dT%H:%M:%S}.000000",
+             "checked": f"{now - timedelta(days=2):%Y-%m-%dT%H:%M:%SZ}"}
+    (data / "status.json").write_text(json.dumps(fresh))
     (data / "archives.txt").write_text(ARCHIVES)
     ctrl = tmp_path / "ctrl"
     ctrl.mkdir()
@@ -73,7 +79,7 @@ exit 0
     assert done.returncode == 0, done.stderr[-3000:]
     r = json.loads(out.read_text())
     assert r["errors"] == [], r["errors"]
-    assert "Всё хорошо" in r["opened"] and "7 · 16,1 GB на диске" in r["opened"], r["opened"]
+    assert "Всё хорошо" in r["opened"] and "7 · 16,1 ГБ на диске" in r["opened"], r["opened"]
     assert "Полная" in r["opened"] and "Обычная" in r["opened"], r["opened"]
     starts = [line for line in log.read_text().splitlines() if " start " in f"{line} "]
     assert starts == ["systemctl start --no-block bm-backup.service",

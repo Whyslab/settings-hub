@@ -129,9 +129,10 @@ class BackupsPage(Page):
         now = self.backend.now()
         values = {
             "last": when(info.last, now),
-            "size": strings.BK_SIZE.format(size=info.size, added=info.added)
+            "size": strings.ru_units(strings.BK_SIZE.format(size=info.size, added=info.added))
             if info.size else "—",
-            "count": strings.BK_COUNT.format(count=info.count, repo=info.repo or "—"),
+            "count": strings.ru_units(strings.BK_COUNT.format(count=info.count,
+                                                              repo=info.repo or "—")),
             "next": self.next_text(info),
             "checked": when(info.checked, now),
             "drilled": when(info.drilled, now),

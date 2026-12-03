@@ -28,7 +28,7 @@ def mode_label(mode: str) -> str:
     if parsed is None:
         return mode
     w, h, rate = parsed
-    return strings.MON_MODE_VALUE.format(width=w, height=h, rate=f"{rate:g}")
+    return strings.MON_MODE_VALUE.format(width=w, height=h, rate=f"{rate:g}".replace(".", ","))
 
 
 class MonitorPage(Page):
@@ -46,6 +46,7 @@ class MonitorPage(Page):
 
         self.banner = self.add_group(Group())
         self.banner_row = self.banner.add(Row(""))
+        self.banner_row.title_label.add_css_class("sh-warning")  # like every "not in effect"
         self.banner.set_visible(False)
         self.groups: list[Group] = []
         self.note = Gtk.Label(label=strings.MON_NOTE, xalign=0, wrap=True)

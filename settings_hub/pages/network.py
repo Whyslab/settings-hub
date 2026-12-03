@@ -195,7 +195,10 @@ class NetworkPage(Page):
         saved_names = {s.name for s in info.saved}
         self.rows["wifi.visible"] = self.rows["wifi.hidden"]
         for index, (wifi, kind, mixed) in enumerate(one_per_name(info.wifi)[:8]):
-            name = wifi.ssid if kind != nm_wifi.OPEN else wifi.ssid + strings.NET_OPEN_SUFFIX
+            # shown without direction overrides and zero-width characters, so a
+            # neighbour's network cannot look like yours; joining uses the real name
+            shown = bz.clean_name(wifi.ssid) or wifi.ssid
+            name = shown if kind != nm_wifi.OPEN else shown + strings.NET_OPEN_SUFFIX
             detail = strings.NET_VISIBLE_DETAIL.format(signal=wifi.signal,
                                                        security=wifi.security or "—")
             row = self.visible_group.add(Row(

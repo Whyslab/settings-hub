@@ -167,8 +167,9 @@ put 644 "$STAGE/open-failed.txt" "$APP_DIR/open-failed.txt"
 ok "program in $APP_DIR"
 
 put 755 "$SRC/bin/settings-open" "$BIN_DIR/settings-open"
+put 755 "$SRC/bin/settings-shot" "$BIN_DIR/settings-shot"
 put 755 "$SRC/uninstall.sh" "$BIN_DIR/settings-hub-uninstall"
-ok "settings-open and settings-hub-uninstall in $BIN_DIR"
+ok "settings-open, settings-shot and settings-hub-uninstall in $BIN_DIR"
 # Programs find the terminal chosen on "Default applications" through
 # xdg-terminal-exec. Ours only when the system has none (a real one wins).
 # Looked for outside ~/.local/bin, so a real one installed later wins at the next

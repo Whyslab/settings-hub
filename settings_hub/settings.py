@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import tempfile
@@ -112,6 +113,8 @@ class Field:
         if self.kind in ("int", "float"):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError(f"{self.key}: not a number: {value!r}")
+            if not math.isfinite(value):  # json reads Infinity and NaN; round() would raise
+                raise ValueError(f"{self.key}: not a finite number: {value!r}")
             number = int(round(value)) if self.kind == "int" else float(value)
             if self.lo is not None and number < self.lo:
                 raise ValueError(f"{self.key}: {number} < {self.lo}")

@@ -5,6 +5,23 @@ contain Cyrillic; CI enforces that. Code elsewhere refers to the names below.
 Search keywords live here too, so a translator sees them next to the titles.
 """
 
+import re
+
+
+def decimal(value: float, digits: int = 1) -> str:
+    """A number the Russian way: a decimal comma (10,4 ГБ, 65,0 °C)."""
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+_UNITS = {"TB": "ТБ", "GB": "ГБ", "MB": "МБ", "kB": "КБ", "KB": "КБ", "B": "Б"}
+
+
+def ru_units(text: str) -> str:
+    """Sizes another program wrote in English ("33,0 GB") the way the window
+    writes its own (33,0 ГБ)."""
+    return re.sub(r"(?<=\d) (TB|GB|MB|kB|KB|B)\b", lambda m: " " + _UNITS[m.group(1)], text)
+
+
 APP_TITLE = "Настройки"
 
 # Search: the same physical keys on the US and the Russian layout, so a query
@@ -139,6 +156,8 @@ HISTORY_MORE = "и ещё {n}"
 
 # Human names of the backends, shown next to a history entry.
 BACKENDS = {
+    "clipboard": "Буфер обмена",
+    "screenshots": "Скриншоты",
     "screen-sleep": "Экран и сон",
     "night": "Ночной фильтр",
     "caffeine": "Не засыпать",
@@ -335,6 +354,7 @@ TH_SYSTEM_NOTE = ("Одно нажатие — и перекрашивается
                   "перезапуска.")
 TH_RANDOM = TH_ROWS["random"][0]
 TH_RANDOM_HINT = "Любая другая тема из списка"
+TH_NO_THEMES = "Тем пока нет: движок тем не нашёл ни одной"
 TH_RANDOM_BUTTON = "Сменить"
 TH_FROM_WALLPAPER = "из обоев"
 TH_WALLS_GROUP = "Обои"
@@ -1322,7 +1342,7 @@ SYS_UPTIME = SYS_TITLES["uptime"]
 SYS_CORES = "{cores} потоков"
 SYS_MEMORY_VALUE = "{used} из {total} ГБ · {percent}%"
 SYS_SWAP = "Подкачка: {used} из {total} ГБ"
-SYS_TEMPERATURE_VALUE = "{celsius:.1f} °C"
+SYS_TEMPERATURE_VALUE = "{celsius} °C"
 SYS_UPTIME_HM = "{hours} ч {minutes} мин"
 SYS_UPTIME_DMY = "{days} д {hours} ч {minutes} мин"
 SYS_FAILED = "Упавшие службы"
@@ -1351,10 +1371,10 @@ SYS_MOUNT_A11Y = "{name}: занято {percent}%"
 SYS_MOUNT_HINT = "Свободно {free} из {total}"
 SYS_MOUNT_LOW = "Почти заполнен: свободно {free} из {total}"
 SYS_MOUNT_NONE = "Не удалось прочитать диски"
-SYS_TB = "{n:.1f} ТБ"
-SYS_GB = "{n:.1f} ГБ"
-SYS_MB = "{n:.0f} МБ"
-SYS_KB = "{n:.0f} КБ"
+SYS_TB = "{n} ТБ"
+SYS_GB = "{n} ГБ"
+SYS_MB = "{n} МБ"
+SYS_KB = "{n} КБ"
 SYS_USAGE_GROUP = SYS_ROWS["space"][0]
 SYS_USAGE_NOTE = ("Папки домашней папки, самые большие сверху. Считается при открытии "
                   "страницы, не чаще раза в 10 минут.")
@@ -1576,12 +1596,12 @@ HOME_EDIT_PIN_SEARCH = "Найти настройку, чтобы закрепи
 HOME_EDIT_PIN = "Закрепить"
 HOME_EDIT_PINNED = "Уже закреплено"
 HOME_EDIT_PINS_FULL = "Закреплено максимум — {count}"
-HOME_EDIT_PIN_GONE = "«{address}» больше нет — открепи"
+HOME_EDIT_PIN_GONE = "«{address}» больше нет — открепите"
 HOME_EDIT_COMMANDS = "Команды"
 HOME_EDIT_COMMANDS_HINT = ("Плитка запускает команду одним щелчком, без вопроса — как "
-                           "сочетание клавиш в Hyprland, с твоими правами: пиши только то, "
-                           "что запустил бы в терминале. Не вставляй пароли и токены: "
-                           "команда видна на плитке и остаётся в Истории — держи их в "
+                           "сочетание клавиш в Hyprland, с вашими правами: пишите только то, "
+                           "что запустили бы в терминале. Не вставляйте пароли и токены: "
+                           "команда видна на плитке и остаётся в Истории — держите их в "
                            "скрипте")
 HOME_EDIT_NAME = "Название"
 HOME_EDIT_COMMAND = "Команда, например: kitty -e btop"
@@ -1633,6 +1653,33 @@ PAGES.update({
                                      ["игнор", "скрыть", "программы", "заглушить"]),
             "stored": ("Сохранённые уведомления", ["очистить", "удалить", "история"]),
             "test": ("Пробное уведомление", ["проверить", "тест"]),
+        },
+    },
+    "clipboard": {
+        "title": "Буфер обмена",
+        "keywords": ["буфер", "буфер обмена", "копировать", "вставить", "cliphist",
+                     "история буфера", "clipboard", "скопированное"],
+        "rows": {
+            "recording": ("Запоминать скопированное", ["пауза", "запись", "история"]),
+            "max-items": ("Сколько хранить", ["количество", "записей", "лимит"]),
+            "list": ("Последние записи", ["список", "история", "скопировал", "найти",
+                                          "поиск"]),
+            "wipe": ("Очистить историю", ["удалить всё", "стереть", "очистить"]),
+        },
+    },
+    "screenshots": {
+        "title": "Скриншоты",
+        "keywords": ["скриншот", "снимок экрана", "print", "принтскрин", "screenshot",
+                     "захват", "grim", "satty"],
+        "rows": {
+            "keys": ("Клавиши снимков", ["print", "область", "окно", "весь экран"]),
+            "folder": ("Папка", ["куда", "сохранять", "путь"]),
+            "name": ("Имя файла", ["название", "дата", "шаблон"]),
+            "copy": ("Копировать в буфер", ["буфер", "вставить"]),
+            "notify": ("Уведомление", ["показать", "сообщение"]),
+            "editor": ("Редактор после снимка", ["рисовать", "стрелки", "satty", "swappy",
+                                                  "подписать"]),
+            "delay": ("Задержка", ["таймер", "через", "секунды"]),
         },
     },
     "autostart": {
@@ -1692,6 +1739,18 @@ PAGES.update({
             "cache": ("Кэш пакетов", ["кэш", "почистить", "место", "paccache"]),
             "orphans": ("Ненужные пакеты", ["сироты", "orphans", "зависимости"]),
             "pacnew": ("Файлы .pacnew", ["pacnew", "pacdiff", "настройки"]),
+        },
+    },
+    "security": {
+        "title": "Защита",
+        "keywords": ["защита", "файрвол", "брандмауэр", "firewall", "ufw", "порты", "ssh",
+                     "безопасность", "сеть"],
+        "rows": {
+            "firewall": ("Файрвол (ufw)", ["ufw", "включить", "выключить", "брандмауэр"]),
+            "rules": ("Правила файрвола", ["разрешено", "правила", "порты"]),
+            "ports": ("Открытые порты", ["порты", "слушает", "кто"]),
+            "ssh": ("Вход по SSH", ["ssh", "sshd", "удалённый вход"]),
+            "ssh-boot": ("SSH при загрузке", ["автозапуск", "ssh"]),
         },
     },
     "datetime": {
@@ -1762,7 +1821,7 @@ NOTIF_HOVER = "Кнопки только при наведении"
 NOTIF_HOVER_HINT = "Кнопки действий видны, когда на уведомлении мышь"
 NOTIF_IGNORE_GROUP = "Не показывать от программ"
 NOTIF_IGNORE_NOTE = "Уведомления этих программ сразу закрываются: не всплывают и не сохраняются"
-NOTIF_IGNORE_EMPTY = "Список пуст"
+NOTIF_IGNORE_EMPTY = "Пока пусто — уведомления всех программ показываются"
 NOTIF_IGNORE_PICK = "Программа из недавних уведомлений"
 NOTIF_IGNORE_NO_RECENT = "Нет недавних программ"
 NOTIF_ADD = "Добавить"
@@ -1821,7 +1880,8 @@ AUTO_FULL = "В списке уже {count} программ — больше н
 # Default applications
 DEFAPPS_GROUP = "Чем открывать"
 DEFAPPS_NOTE = ("Выбор пишется в ~/.config/mimeapps.list и действует сразу для всех "
-                "программ; Ctrl+Z возвращает прежний")
+                "программ; Ctrl+Z возвращает прежний. «Не выбрано» — каждая программа "
+                "решает сама, может по-разному")
 DEFAPPS_TERMINAL_GROUP = "Терминал"
 DEFAPPS_TERMINAL_NOTE = ("Для программ, которым нужен терминал (они запускают "
                          "xdg-terminal-exec). Сочетание клавиш для терминала — на «Биндах»")
@@ -1838,7 +1898,6 @@ DEFAPPS_HINT = {
 }
 DEFAPPS_NONE = "Не выбрано"
 DEFAPPS_VARIOUS = "Разные программы"
-DEFAPPS_NOT_CHOSEN = "Сейчас не выбрано — каждая программа решает сама, может по-разному"
 DEFAPPS_MIXED = "Часть форматов сейчас открывается другим — выбор поставит один для всех"
 DEFAPPS_NO_APPS = "Нет программ, которые это открывают"
 DEFAPPS_NO_SHIM = ("Нет xdg-terminal-exec — программы выбор не увидят. Переустанови "
@@ -1969,7 +2028,7 @@ BK_SCHEDULE_OFF_HINT = "Копии сами не делаются: таймер 
 BK_UNKNOWN = "Состояние служб неизвестно"
 BK_NO_UNITS = "systemctl не ответил — копии сейчас не запустить"
 BK_FIRST = "Копий ещё не было"
-BK_FIRST_HINT = "Первая сделается ночью — или нажми «Сделать сейчас»"
+BK_FIRST_HINT = "Первая сделается ночью — или нажмите «Сделать сейчас»"
 BK_UNREADABLE = "Состояние не читается"
 BK_UNREADABLE_HINT = "Файл /var/lib/backup-manager/status.json повреждён или закрыт"
 BK_WHEN = "{date} · {ago}"
@@ -2170,7 +2229,7 @@ PANEL_RESTART_BUTTON = "Перезапустить"
 PANEL_RESTARTING = "Перезапускаю панель…"
 PANEL_RESTARTED = "Панель перезапущена"
 PANEL_RESTART_FAILED = "Панель не перезапустилась: {error}"
-PANEL_NOT_RUNNING = "Панель HyprPanel сейчас не запущена: изменения увидишь, когда она стартует"
+PANEL_NOT_RUNNING = "Панель HyprPanel сейчас не запущена: изменения будут видны, когда она стартует"
 PANEL_NO_CONFIG = ("Нет файла настроек HyprPanel (~/.config/hyprpanel/config.json): "
                    "он появится при первом изменении")
 
@@ -2254,10 +2313,164 @@ LOCK_RESTORE = "Вернуть"
 LOCK_RESTORE_ROW = "Вернуть вариант, сделанный руками"
 LOCK_RESTORE_HINT = "Копия: {path}"
 LOCK_HISTORY = "Экран блокировки"
-LOCK_APPLIED = "Блокировка обновлена — увидишь при следующей"
+LOCK_APPLIED = "Блокировка обновлена — будет видно при следующей"
 LOCK_RESTORED = "Вернул вариант, сделанный руками"
 LOCK_ALREADY = "Уже стоит именно этот вариант"
 LOCK_READ_FAILED = "Не прочитал блокировку: {error}"
 LOCK_SAVE_FAILED = "Не сохранил выбор: {error}"
 LOCK_APPLY_FAILED = "Не записал блокировку: {error}"
 LOCK_BAD_VALUE = "Такое значение не подходит"
+
+
+# ---- Clipboard ---------------------------------------------------------------
+CLIP_STATE_GROUP = "История буфера"
+CLIP_RECORDING = "Запоминать скопированное"
+CLIP_RECORDING_HINT = ("Выключено — пауза до следующего входа или до включения. "
+                       "Super+V показывает то, что уже запомнено")
+CLIP_RECORDING_NONE = "Не запоминается: при входе не запущено"
+CLIP_MAX = "Сколько хранить"
+CLIP_MAX_HINT = "Старые записи уходят при следующем копировании"
+CLIP_LIST_GROUP = "Последние записи"
+CLIP_LIST_NOTE = "Щелчок по записи — снова скопировать. Удаление не отменяется"
+CLIP_SEARCH = "Найти в истории…"
+CLIP_EMPTY = "История пуста"
+CLIP_NOTHING_FOUND = "Ничего не нашлось"
+CLIP_MORE = "Показаны {shown} из {total} — уточните поиск"
+CLIP_IMAGE = "Картинка {info}"
+CLIP_COPY = "Скопировать"
+CLIP_DELETE = "Удалить"
+CLIP_DELETE_A11Y = "Удалить эту запись"
+CLIP_WIPE_GROUP = "Очистка"
+CLIP_WIPE = "Очистить"
+CLIP_WIPE_ROW = "Очистить всю историю"
+CLIP_WIPE_HINT = "Записей: {count}"
+CLIP_WIPE_ASK = "Стереть всю историю буфера?"
+CLIP_WIPE_DETAIL = "Все {count} записей пропадут насовсем. Это не отменить."
+CLIP_WIPED = "История буфера очищена"
+CLIP_COPIED = "Скопировано"
+CLIP_DELETED = "Запись удалена"
+CLIP_PAUSED = "Буфер больше не запоминается"
+CLIP_RESUMED = "Буфер снова запоминается"
+CLIP_NO_CLIPHIST = "Не установлен cliphist — без него истории буфера нет"
+CLIP_READ_FAILED = "Не прочитал историю буфера: {error}"
+CLIP_FAILED = "Не получилось: {error}"
+CLIP_HISTORY = "Буфер: сколько хранить"
+
+# ---- Screenshots -------------------------------------------------------------
+SHOT_APP = "Скриншот"
+SHOT_IN = "Снимок через {n} с"
+SHOT_FAILED = "Скриншот не получился"
+SHOT_KEYS_GROUP = "Клавиши"
+SHOT_KEYS_NOTE = "Работают, когда Настройки установлены; окно может быть закрыто"
+SHOT_KEY_AREA = "Область"
+SHOT_KEY_AREA_HINT = "Экран замирает, обведите нужное; Esc — отмена"
+SHOT_KEY_SCREEN = "Весь экран"
+SHOT_KEY_WINDOW = "Окно с фокусом"
+SHOT_SAVE_GROUP = "Сохранение"
+SHOT_FOLDER = "Папка"
+SHOT_FOLDER_PICK = "Выбрать…"
+SHOT_FOLDER_OPEN = "Открыть"
+SHOT_FOLDER_TITLE = "Папка для скриншотов"
+SHOT_NAME = "Имя файла"
+SHOT_NAME_EXAMPLE = "Например: {name}.png"
+SHOT_NAME_OWN = "Свой шаблон…"
+SHOT_NAME_ENTRY_HINT = "%Y год, %m месяц, %d день, %H час, %M минуты, %S секунды; Enter — применить"
+SHOT_NAME_PRESETS = (
+    ("%Y-%m-%d_%H-%M-%S", "2026-12-03_14-05-09"),
+    ("Скриншот %Y-%m-%d %H.%M.%S", "Скриншот 2026-12-03 14.05.09"),
+    ("Screenshot_%Y%m%d_%H%M%S", "Screenshot_20261203_140509"),
+)
+SHOT_AFTER_GROUP = "После снимка"
+SHOT_COPY = "Копировать в буфер"
+SHOT_COPY_HINT = "Сразу можно вставить, например, в Telegram"
+SHOT_NOTIFY = "Уведомление"
+SHOT_NOTIFY_HINT = "С картинкой и именем файла"
+SHOT_EDITOR = "Редактор после снимка"
+SHOT_EDITOR_HINT = "Стрелки, подписи, размытие. Ctrl+S сохраняет поверх файла"
+SHOT_EDITOR_NONE = "Нет"
+SHOT_EDITOR_MISSING = "{name} не установлен — кнопка справа откроет терминал с установкой"
+SHOT_INSTALL = "Поставить"
+SHOT_INSTALL_TITLE = "Установка {name}"
+SHOT_DELAY = "Задержка"
+SHOT_DELAY_HINT = "Успеть открыть меню перед снимком"
+SHOT_DELAY_NONE = "Сразу"
+SHOT_DELAY_S = "{n} с"
+SHOT_MISSING_TOOLS = "Не хватает программ: {names} — снимки не получатся"
+SHOT_BROKEN = "Файл настроек скриншотов испорчен — исправьте или удалите: {path}"
+SHOT_LABELS = {
+    "folder": "Скриншоты: папка",
+    "name": "Скриншоты: имя файла",
+    "copy": "Скриншоты: копировать",
+    "notify": "Скриншоты: уведомление",
+    "editor": "Скриншоты: редактор",
+    "delay": "Скриншоты: задержка",
+}
+SHOT_APPLIED = "Сохранено: {name}"
+SHOT_SAVE_FAILED = "Не сохранил: {error}"
+SHOT_BAD_NAME = "Такой шаблон не подходит"
+SHOT_READ_FAILED = "Не прочитал настройки скриншотов: {error}"
+
+# ---- Security ----------------------------------------------------------------
+SEC_FW = "Файрвол (ufw)"
+SEC_FW_ON = "Включён: входящие закрыты, кроме разрешённых правилами"
+SEC_FW_OFF = "Выключен: любой в сети может подключиться к открытым портам"
+SEC_FW_NONE = "ufw не установлен"
+SEC_FW_UNKNOWN = "Состояние не прочитать"
+SEC_FW_ASK_OFF = "Выключить файрвол?"
+SEC_FW_ASK_OFF_DETAIL = ("Все открытые порты станут доступны любому в этой сети. "
+                         "Система спросит пароль; Tailscale переподключится на пару секунд.")
+SEC_FW_ASK_ON = "Включить файрвол?"
+SEC_FW_ASK_ON_DETAIL = ("Входящие подключения закроются, кроме разрешённых правилами. "
+                        "Система спросит пароль; Tailscale переподключится на пару секунд, "
+                        "чтобы вернуть свои правила.")
+SEC_FW_OFF_BUTTON = "Выключить"
+SEC_FW_ON_BUTTON = "Включить"
+SEC_RULES_GROUP = "Правила"
+SEC_RULES_NOTE = ("Только просмотр. Правила Tailscale живут отдельно — здесь их нет, "
+                  "и Настройки их не трогают")
+SEC_RULES_NONE = "Своих правил нет"
+SEC_RULES_UNREADABLE = "Правила не прочитать без пароля"
+SEC_RULE = "{action} {what}"
+SEC_RULE_FROM = "откуда: {src}"
+SEC_RULE_ANY = "отовсюду"
+SEC_RULE_SPORT = "с порта {port}"
+SEC_RULE_TO = "куда: {dst}"
+SEC_RULE_ON = "сеть: {iface}"
+SEC_RULE_ACTIONS = {"allow": "Разрешено:", "deny": "Запрещено:", "reject": "Отклонено:",
+                    "limit": "Ограничено:"}
+SEC_RULE_LOOPBACK = "этот компьютер сам себе (lo)"
+SEC_RULE_PORT = "порт {port}"
+SEC_RULE_ALL = "всё"
+SEC_PORTS_GROUP = "Кто ждёт подключений"
+SEC_PORTS_NOTE = ("Программы, к которым можно подключиться по сети. Через Tailscale "
+                  "доступ решает он сам")
+SEC_PORTS_NONE = "Никто — снаружи подключиться не к чему"
+SEC_PORT_TITLE = "{proto} {port} — {who}"
+SEC_PORT_SYSTEM = "системная служба"
+SEC_PORT_OPEN = "Открыт правилом файрвола"
+SEC_PORT_CLOSED = "Закрыт файрволом"
+SEC_PORT_LIMITED = "Открыт не для всех: правило для части сети"
+SEC_PORT_ACCEPT_ALL = "Открыт: файрвол пускает всё, что не запрещено"
+SEC_PORT_NO_FW = "Открыт: файрвол выключен"
+SEC_PORT_SCOPE = {"all": "на всех адресах", "lan": "в локальной сети",
+                  "tailscale": "только в Tailscale"}
+SEC_SSH_GROUP = "Удалённый вход (SSH)"
+SEC_SSH = "Вход по SSH"
+SEC_SSH_ON = "Работает: можно войти с другого компьютера"
+SEC_SSH_OFF = "Выключен"
+SEC_SSH_NONE = "sshd не установлен"
+SEC_SSH_PASSWORD = "Вход по паролю {state}"
+SEC_SSH_PASSWORD_ON = "разрешён — надёжнее только по ключу"
+SEC_SSH_PASSWORD_OFF = "запрещён, только ключи"
+SEC_SSH_BOOT = "Запускать при загрузке"
+SEC_SSH_ASK = "Включить вход по SSH?"
+SEC_SSH_ASK_DETAIL = ("Вход по паролю разрешён: любой в сети, кто узнает пароль, сможет войти. "
+                      "Надёжнее — только по ключу. Система спросит пароль.")
+SEC_SSH_ON_BUTTON = "Включить"
+SEC_SSH_BOOT_HINT = "Сейчас — переключатель выше, при загрузке — этот"
+SEC_ASK_PASSWORD = "Система спросит пароль"
+SEC_DONE = "Готово"
+SEC_DENIED = "Пароль не введён — ничего не изменилось"
+SEC_NO_AGENT = "Окно пароля не появилось: не запущен агент polkit"
+SEC_FAILED = "Не получилось: {error}"
+SEC_READ_FAILED = "Не прочитал состояние защиты: {error}"

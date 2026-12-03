@@ -102,7 +102,9 @@ class PanelPage(Page):
                                            row_id="clock"))
         self.clock_entry.set_tooltip_text(strings.PANEL_CLOCK_ENTRY_HINT)
         self._fill_clock_list()
-        self._clock_tick = GLib.timeout_add_seconds(CLOCK_TICK_S, self._tick)
+        self._clock_tick = 0  # only while the page is on screen (the window is resident)
+        self.widget.connect("map", lambda *_: self._start_tick())
+        self.widget.connect("unmap", lambda *_: self._stop_tick())
 
         # ---- the font
         font = self.add_group(Group(strings.PANEL_FONT_GROUP))
@@ -262,11 +264,23 @@ class PanelPage(Page):
         self.clock_preview.set_label(strings.PANEL_CLOCK_PREVIEW.format(text=text)
                                      if text else strings.PANEL_CLOCK_BAD)
 
-    def _tick(self) -> bool:
-        if self.widget.get_mapped():
+    def _start_tick(self) -> None:
+        if not self._clock_tick:
+            self._minute = GLib.DateTime.new_now_local().get_minute()
             self._show_clock_preview()
-            if GLib.DateTime.new_now_local().get_second() == 0:
-                self._fill_clock_list()
+            self._clock_tick = GLib.timeout_add_seconds(CLOCK_TICK_S, self._tick)
+
+    def _stop_tick(self) -> None:
+        if self._clock_tick:
+            GLib.source_remove(self._clock_tick)
+            self._clock_tick = 0
+
+    def _tick(self) -> bool:
+        self._show_clock_preview()
+        minute = GLib.DateTime.new_now_local().get_minute()
+        if minute != self._minute:  # not "second == 0": a coalesced tick can skip it
+            self._minute = minute
+            self._fill_clock_list()
         return True
 
     def _on_clock_choice(self, dropdown: Gtk.DropDown, _pspec) -> None:

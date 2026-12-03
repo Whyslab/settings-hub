@@ -49,7 +49,8 @@ class Controller:
         if self.busy:
             return
         self.busy.add("read")
-        self.backend.queue_read_all(self._read_done)
+        # its own key: several pages read at once, and a replaced job never answers
+        self.backend.queue_read_all(self._read_done, key=("read", id(self)))
 
     def _read_done(self, values: dict[str, Any] | None,
                    error: BaseException | None) -> None:

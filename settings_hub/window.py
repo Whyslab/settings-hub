@@ -603,8 +603,11 @@ class Window(Gtk.ApplicationWindow):
 
         def done(result, error) -> None:
             self._reverting = False
-            if error is not None:
-                result = Result(errors={"timelang": str(error)}, skipped=quick.skipped)
+            if error is not None:  # the password half failed as a whole: name its backends
+                slow = sorted({k[0] for k in plan.targets
+                               if getattr(self.history.applier(k[0]), "asks_password", False)})
+                result = Result(errors={name: str(error) for name in slow or ["?"]},
+                                skipped=quick.skipped)
             self._executed(plan, self.history.finish(plan, result, quick))
 
         try:

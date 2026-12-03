@@ -18,8 +18,8 @@ window, tooltip, popover {
   --sh-card-border: #e2e2e6;
   --sh-sep: #e8e8ec;
   --sh-fg: #1d1d1f;
-  --sh-fg-dim: #86868b;
-  --sh-accent: #007aff;
+  --sh-fg-dim: #636366; /* WCAG AA: 6.0:1 on cards, 5.4 on the window, 4.9 on the sidebar */
+  --sh-accent: #006ee6; /* white text on it 4.8:1; #007aff gave 4.0 */
   --sh-accent-fg: #ffffff;
   --sh-hover: rgba(0, 0, 0, 0.05);
   --sh-press: rgba(0, 0, 0, 0.09);
@@ -31,9 +31,9 @@ window, tooltip, popover {
   --sh-switch-off: #e1e1e5;
   --sh-trough: #d9d9de;
   --sh-scroll: rgba(0, 0, 0, 0.32);
-  --sh-focus: rgba(0, 122, 255, 0.55);
-  --sh-highlight: rgba(0, 122, 255, 0.16);
-  --sh-selection: rgba(0, 122, 255, 0.28);
+  --sh-focus: rgba(0, 110, 230, 0.55); /* the accent's hue */
+  --sh-highlight: rgba(0, 110, 230, 0.16);
+  --sh-selection: rgba(0, 110, 230, 0.28);
   --sh-tooltip-bg: #2c2c2e;
   --sh-tooltip-fg: #f5f5f7;
   --sh-shadow: rgba(0, 0, 0, 0.22);
@@ -203,6 +203,11 @@ list.sh-nav > row:selected .sh-icon {
   margin: 16px 12px 7px 12px;
 }
 
+/* a search field between a group's heading and its rounded box */
+.sh-list-search {
+  margin: 0 0 10px 0;
+}
+
 .sh-group-note {
   color: var(--sh-fg-dim);
   font-size: 0.784rem; /* 11.5px at 11 pt */
@@ -336,7 +341,13 @@ button.flat {
 }
 
 button.destructive-action {
-  color: #ff453a;
+  color: #d70015; /* 5.4:1 on a white button; #ff453a gave 3.4 */
+}
+
+@media (prefers-color-scheme: dark) {
+  button.destructive-action {
+    color: #ff6961; /* 4.7:1 on a dark button; #ff453a gave 3.9 */
+  }
 }
 
 /* Colour picker button (Themes page): the swatch shows the chosen colour. */

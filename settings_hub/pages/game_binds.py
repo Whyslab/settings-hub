@@ -58,6 +58,7 @@ class GameBindsPage(Page):
         self.not_loaded = Gtk.Label(label=strings.GB_NOT_LOADED, xalign=0, wrap=True,
                                     visible=False)
         self.not_loaded.add_css_class("sh-group-note")
+        self.not_loaded.add_css_class("sh-warning")
         mode.append(self.not_loaded)
 
         self.games = self.add_group(Group(strings.GB_GAMES, strings.GB_GAMES_NOTE))

@@ -21,7 +21,9 @@ The interface is in Russian; all user-facing text lives in
 Done so far: the **framework** and the pages **Screen and sleep**, **Wallpaper
 and theme**, **Animations**, **Binds**, **Game binds**, **Windows and look**, **Appearance**, **Panel**, **Lock screen**, **Default applications**, **Backups**, **Date, time and language**, **Keyboard and
 mouse**, **General**, **System**, **Sound**, **Network and Bluetooth**, **Power
-and brightness**, **Modes** and **History**. Values on Windows and look and
+and brightness**, **Modes**, **Monitor**, **Notifications**, **Autostart**,
+**Updates**, **Clipboard**, **Screenshots**, **Protection** and **History**.
+Values on Windows and look and
 Keyboard and mouse apply at once (`hyprctl eval`) and persist in
 `~/.config/hypr/settings-hub-vars.lua`; persistence needs a Lua config (Hyprland
 0.57+). **Game binds** turns chosen key combinations (Super+V, Super+D...) off
@@ -79,6 +81,24 @@ the login screen's layouts change through `timedatectl` / `localectl` (polkit
 asks for the password; each goes to History, Ctrl+Z puts it back, asking
 again); the session's layouts and their switch are Hyprland variables, at once
 and without a password.
+**Clipboard** shows cliphist's history (search, a click copies an item again,
+the cross deletes one, "Clear" wipes all after asking), how many items it keeps
+(`max-items` in `~/.config/cliphist/config`, undoable) and pauses recording by
+stopping this user's `wl-paste ... --watch cliphist store` until the next login
+or until switched back on. Contents never go to History or a log.
+**Screenshots** installs `settings-shot area|screen|window` on Super+Shift+S,
+Print and Alt+Print (grim, slurp; the screen is frozen while you draw the area
+when hyprpicker is there). The page sets the folder, the file name pattern,
+copying to the clipboard, the notification, an editor after the shot (satty or
+swappy, with an install button) and a delay, in
+`~/.config/settings-hub/screenshots.json`. Files never overwrite each other and
+are created readable by you only.
+**Protection** shows ufw (on or off, its rules read-only), who listens on which
+port and whether the firewall lets the world, part of the network or no one in,
+and SSH (now and at boot, and whether passwords are accepted). The three
+switches ask for the password through polkit (`pkexec`, a fixed script; the
+running Tailscale daemon is restarted after ufw so its rule comes back);
+Tailscale's own rules are never touched.
 The framework:
 
 - the resident application, the window: a home screen of tiles (screen and

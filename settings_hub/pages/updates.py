@@ -174,7 +174,7 @@ class UpdatesPage(Page):
             self.cache_label.set_label("—")
         else:
             self.cache_label.set_label(strings.UPD_CACHE_VALUE.format(
-                size=f"{info.cache_bytes / 1024 ** 3:.1f}"))
+                size=strings.decimal(info.cache_bytes / 1024 ** 3)))
         self._summary(self.orphans_row, strings.UPD_ORPHANS_HINT, info.orphans)
         self._summary(self.pacnew_row, strings.UPD_PACNEW_HINT, info.pacnew)
 

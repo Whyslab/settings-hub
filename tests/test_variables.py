@@ -320,3 +320,34 @@ def test_reset_forgets_and_logs_only_what_changed(tmp_path):
     assert json.loads((tmp_path / "vars.json").read_text()) == {}
     assert "gaps_in" not in (tmp_path / "vars.lua").read_text()
     assert [i[1] for i in c.history.items[0]] == ["general:gaps_in"]
+
+
+class QueueWorkers:
+    """Jobs wait until run_all(); a queued job with the same key is replaced and never
+    answers, like workers.Worker."""
+
+    def __init__(self):
+        self.queue = {}
+
+    def submit(self, _name, fn, on_done=None, key=None):
+        self.queue.pop(key, None)
+        self.queue[key] = (fn, on_done)
+
+    def run_all(self):
+        while self.queue:
+            _key, (fn, on_done) = self.queue.popitem()
+            on_done(fn(), None)
+
+
+def test_several_pages_reading_at_once_all_get_an_answer(tmp_path):
+    """Prebuild reads Windows, Appearance, Keyboard and Date at once: one shared key
+    replaced the others' reads, and their "reading" latch stayed set for good."""
+    run = Hyprctl(live={"input:kb_layout": "us,ru"})
+    b = backend(tmp_path, run)
+    b.workers = QueueWorkers()
+    pages = [ctl.Controller(b, History(), View()) for _ in range(3)]
+    for page in pages:
+        page.refresh()
+    b.workers.run_all()
+    assert all(not page.busy for page in pages)
+    assert all(page.view.shown for page in pages)

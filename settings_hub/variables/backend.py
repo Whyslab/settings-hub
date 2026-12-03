@@ -59,10 +59,17 @@ Result = tuple[int, str, str]  # returncode, stdout, stderr
 Runner = Callable[[list[str]], Result]
 
 
+# Parsed output must not depend on the session's language; odd bytes in a
+# device or network name must not raise (UnicodeDecodeError is no OSError).
+def c_locale() -> dict[str, str]:
+    return {**os.environ, "LC_ALL": "C.UTF-8"}  # English words, UTF-8 names; read now
+
+
 def _run(argv: list[str]) -> Result:
     try:
         done = subprocess.run(argv, capture_output=True, text=True, timeout=5,
-                              check=False)
+                              check=False,
+                              stdin=subprocess.DEVNULL, errors="replace", env=c_locale())
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, "", str(exc)
     return done.returncode, done.stdout, done.stderr
@@ -261,8 +268,10 @@ class Backend:
         return out
 
     def queue_read_all(self, on_done: Callable[[dict[str, Any], BaseException | None],
-                                               None]) -> None:
-        self.workers.submit(WORKER_READ, self.read_all, on_done)
+                                               None], key: Any = None) -> None:
+        """key: one per reader. A queued job with the same key is replaced and its
+        on_done never runs, so readers that wait for their answer need their own."""
+        self.workers.submit(WORKER_READ, self.read_all, on_done, key=key)
 
     # ---- changing --------------------------------------------------------
 

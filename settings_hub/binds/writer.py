@@ -64,6 +64,12 @@ bind   = SUPER SHIFT, N, exec, {bin}/settings-open screen-sleep
 unbind = SUPER SHIFT, W
 bind   = SUPER SHIFT, W, exec, {bin}/settings-open wallpaper
 bind   = SUPER, I, exec, {bin}/settings-open
+unbind = , Print
+bind   = , Print, exec, {bin}/settings-shot screen
+unbind = SUPER SHIFT, S
+bind   = SUPER SHIFT, S, exec, {bin}/settings-shot area
+unbind = ALT, Print
+bind   = ALT, Print, exec, {bin}/settings-shot window
 submap = settings-hub-capture
 bind   = SUPER CTRL ALT, Escape, submap, reset
 submap = reset
@@ -79,10 +85,19 @@ def main_rule_match() -> str:
             f"initial_title = {hypr.lua_str(MAIN_TITLE)} }}")
 
 
+def _sh_dir(path: str) -> str:
+    """A directory for a line that Hyprland runs through sh: quoted when it has to be,
+    and a leading ~ left for the shell to expand."""
+    if path == "~" or path.startswith("~/"):
+        return "~" + (shlex.quote(path[1:]) if path[1:] else "")
+    return shlex.quote(path)
+
+
 def conf_text(data_home: str, bin_home: str, block: list[str] | None = None) -> str:
     """settings-hub.conf: the generated part, then the binds block (`block`: the
     lines between the markers, kept verbatim; empty if None)."""
-    head = HEADER.format(data=data_home, bin=bin_home, cls=WINDOW_CLASS, title=MAIN_TITLE)
+    head = HEADER.format(data=_sh_dir(data_home), bin=_sh_dir(bin_home), cls=WINDOW_CLASS,
+                         title=MAIN_TITLE)
     return head + "\n".join([BEGIN, *(block or []), END]) + "\n"
 
 
@@ -114,6 +129,13 @@ hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd({open_screen}))
 hl.unbind("SUPER + SHIFT + W")
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd({open_wallpaper}))
 hl.bind("SUPER + I", hl.dsp.exec_cmd({open_any}))
+-- Screenshots as the Screenshots page set them up (bin/settings-shot).
+hl.unbind("Print")
+hl.bind("Print", hl.dsp.exec_cmd({shot_screen}))
+hl.unbind("SUPER + SHIFT + S")
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd({shot_area}))
+hl.unbind("ALT + Print")
+hl.bind("ALT + Print", hl.dsp.exec_cmd({shot_window}))
 hl.define_submap("settings-hub-capture", function()
     hl.bind("SUPER + CTRL + ALT + Escape", hl.dsp.submap("reset"))
 end)
@@ -149,12 +171,16 @@ def lua_text(data_home: str, bin_home: str, config_home: str = "") -> str:
     config = config_home or os.path.join(os.path.expanduser("~"), ".config")
     app = shlex.quote(f"{data_home}/settings-hub/app.py")
     opener = shlex.quote(f"{bin_home}/settings-open")
+    shot = shlex.quote(f"{bin_home}/settings-shot")
     head = LUA_HEADER.format(
         daemon=hypr.lua_str(f"python3 {app} --daemon"),
         cls=hypr.lua_str(WINDOW_CLASS), main_match=main_rule_match(),
         open_screen=hypr.lua_str(f"{opener} screen-sleep"),
         open_wallpaper=hypr.lua_str(f"{opener} wallpaper"),
         open_any=hypr.lua_str(opener),
+        shot_screen=hypr.lua_str(f"{shot} screen"),
+        shot_area=hypr.lua_str(f"{shot} area"),
+        shot_window=hypr.lua_str(f"{shot} window"),
         vars_file=hypr.lua_str(os.path.join(config, "hypr", "settings-hub-vars.lua")),
     )
     games = hypr.lua_str(os.path.join(config, "hypr", "settings-hub-games.lua"))

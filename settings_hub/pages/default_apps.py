@@ -91,9 +91,7 @@ class DefaultAppsPage(Page):
             note = strings.DEFAPPS_NO_SHIM
         elif choice.mixed:
             note = strings.DEFAPPS_MIXED
-        elif not choice.current:
-            note = strings.DEFAPPS_NOT_CHOSEN
-        else:
+        else:  # "not chosen" is said once, in the group's note, not on eight rows
             note = strings.DEFAPPS_HINT[kind]
         row.subtitle_label.set_label(note)
         row.subtitle_label.set_visible(True)

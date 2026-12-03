@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import subprocess
 import time
 from collections.abc import Callable
@@ -366,7 +367,7 @@ class Backend:
                 if time.monotonic() > end:
                     raise RuntimeError("the panel did not stop")
                 time.sleep(0.1)
-        script = str(self.restart_script)
+        script = shlex.quote(str(self.restart_script))  # exec_cmd runs it through sh
         rc, out = self.run(["hyprctl", "dispatch",
                             f"hl.dsp.exec_cmd({hypr.lua_str(script)})"])
         if "Invalid dispatcher" in out:  # a .conf Hyprland (before 0.57)

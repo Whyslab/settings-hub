@@ -1,0 +1,6 @@
+#!/bin/sh
+# settings-shot area|screen|window - a screenshot as the Settings window's
+# Screenshots page set it up (settings_hub/shot.py). Hyprland's Print keys run it.
+DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+APP_DIR=${SETTINGS_HUB_DIR:-$DATA_HOME/settings-hub}
+PYTHONPATH=$APP_DIR exec python3 -P -m settings_hub.shot "$@"

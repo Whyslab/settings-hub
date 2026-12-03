@@ -72,6 +72,13 @@ SHAPES = {
                 '<path d="M12 8v4l2.8 2"/>'),
     "datetime": ('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>'
                  '<path d="M3.5 12h2M18.5 12h2"/>'),
+    "clipboard": ('<rect x="6" y="5" width="12" height="16" rx="2"/>'
+                  '<rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M9 12h6M9 16h4"/>'),
+    "screenshots": ('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2'
+                    'M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>'
+                    '<circle cx="12" cy="12" r="3"/>'),
+    "security": ('<path d="M12 3l7 2.7v5.6c0 4.4-3 7.6-7 8.7-4-1.1-7-4.3-7-8.7V5.7z"/>'
+                 '<path d="M9 12l2.2 2.2L15.5 10"/>'),
     "command": ('<rect x="3" y="5" width="18" height="14" rx="2"/>'
                 '<path d="M7 10l3 2-3 2M12 15h5"/>'),
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',

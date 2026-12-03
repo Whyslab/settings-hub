@@ -166,6 +166,10 @@ class BindsPage(Page):
             self.setup_group.set_visible(False)
             return
         self.setup_row.title_label.set_label(title)
+        if lua is None and (error or not_sourced):  # changes not in effect: like other pages
+            self.setup_row.title_label.add_css_class("sh-warning")
+        else:
+            self.setup_row.title_label.remove_css_class("sh-warning")
         self.setup_row.subtitle_label.set_label(hint)
         self.setup_row.subtitle_label.set_visible(True)
         self.setup_group.set_visible(True)

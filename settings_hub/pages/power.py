@@ -144,7 +144,8 @@ class PowerPage(Page):
                 if info.full_wh and info.design_wh:
                     health = round(info.full_wh / info.design_wh * 100)
                     self.health_label.set_label(strings.POWER_HEALTH_VALUE.format(
-                        percent=health, full=info.full_wh, design=info.design_wh))
+                        percent=health, full=strings.decimal(info.full_wh, 2),
+                        design=strings.decimal(info.design_wh, 2)))
                 self.cycles_label.set_label(
                     str(info.cycles) if info.cycles is not None else "—")
             if info.ac_online is None:

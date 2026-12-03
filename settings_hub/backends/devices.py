@@ -15,12 +15,14 @@ A device the kernel and BlueZ both report (a Bluetooth mouse) is shown once.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import strings
+from .bluez import clean_name
 
 SYS_POWER = Path("/sys/class/power_supply")
 SYS_HID = Path("/sys/bus/hid/devices")
@@ -38,10 +40,17 @@ Result = tuple[int, str, str]
 Runner = Callable[[list[str]], Result]
 
 
+# Parsed output must not depend on the session's language; odd bytes in a
+# device or network name must not raise (UnicodeDecodeError is no OSError).
+def c_locale() -> dict[str, str]:
+    return {**os.environ, "LC_ALL": "C.UTF-8"}  # English words, UTF-8 names; read now
+
+
 def _run(argv: list[str]) -> Result:
     try:
         done = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT_S,
-                              check=False)
+                              check=False,
+                              stdin=subprocess.DEVNULL, errors="replace", env=c_locale())
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, "", str(exc)
     return done.returncode, done.stdout, done.stderr
@@ -147,7 +156,8 @@ def from_bluez(run: Runner) -> list[Device]:
         percent = _value(battery.get("Percentage"))
         if isinstance(percent, bool) or not isinstance(percent, int):
             continue
-        name = str(_value(device.get("Alias")) or _value(device.get("Name")) or "Bluetooth")
+        raw = str(_value(device.get("Alias")) or _value(device.get("Name")) or "")
+        name = clean_name(raw) or "Bluetooth"  # goes into notifications too
         icon = str(_value(device.get("Icon")) or "")
         kind = {"input-mouse": "mouse", "input-keyboard": "keyboard",
                 "audio-headphones": "headphones", "audio-headset": "headphones",

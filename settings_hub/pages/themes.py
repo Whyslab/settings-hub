@@ -359,6 +359,12 @@ class ThemesPage(Page):
         else:  # same cards; only the counts and the active one may differ
             for card, theme in zip(self.cards, themes, strict=True):
                 card.theme = theme
+        # an empty gallery is a blank card otherwise: say why
+        system_row = self.rows["system"]
+        system_row.title_label.set_label(strings.TH_NO_THEMES if not themes
+                                         else strings.TH_SYSTEM_GROUP)
+        system_row.title_label.set_visible(not themes)
+        self.flow.set_visible(bool(themes))
         for card in self.cards:
             if card.theme.id == state.system:
                 card.add_css_class("sh-current")

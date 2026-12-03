@@ -109,12 +109,13 @@ def build_lua(state: dict[str, Any]) -> str:
 
 
 def _atomic_write(path: Path, text: str) -> None:
+    """0600: a command may carry a token, and ~/.config is readable by others."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
-        os.chmod(tmp, 0o644)
+        os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     except BaseException:
         try:
