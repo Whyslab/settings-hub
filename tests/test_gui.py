@@ -148,6 +148,8 @@ def test_page_on_fixture_modules(tmp_path, monkeypatch, xvfb):
 def test_page_on_installed_modules(tmp_path, monkeypatch, xvfb):
     """The same, on copies of the modules installed on this machine."""
     installed = loader.screen_sleep_dir()  # read before HOME is replaced
+    if not (installed / "idle.py").is_file():  # CI: screen-sleep is not installed there
+        pytest.skip(f"screen-sleep is not installed in {installed}")
     copy = tmp_path / "installed"
     copy.mkdir()
     for name in ("common", "idle", "night"):

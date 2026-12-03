@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # The jobs only read the code.
 permissions:
@@ -24,6 +25,29 @@ jobs:
       # deselects them (addopts = -m 'not live').
       - run: pytest tests/ -q
 
+  gui:
+    # The window itself on a private Xvfb, in an Arch container: the app needs
+    # a recent GTK 4 (Ubuntu's is too old). Tests that need this machine's own
+    # programs (screen-sleep, the lock screen simulator, a Hyprland session)
+    # skip themselves or are not selected.
+    name: Window tests (Xvfb)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed git gtk4 python-gobject python-cairo python-pytest \
+            xorg-server-xvfb dbus librsvg ttf-dejavu adwaita-icon-theme lua54 imagemagick
+      - uses: actions/checkout@v4
+      - name: Run as a normal user (the tests check file modes and owners)
+        env:
+          GDK_DISABLE: gl  # no GPU here: Mesa's DRI3 warnings would fail the stderr checks
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          useradd -m tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          su tester -w GDK_DISABLE,LIBGL_ALWAYS_SOFTWARE -c "cd '$GITHUB_WORKSPACE' && python -m pytest -m live -q -p no:cacheprovider tests/test_gui*.py"
+
   shell:
     name: Shell scripts
     runs-on: ubuntu-latest
@@ -32,11 +56,11 @@ jobs:
       - name: Syntax check
         run: |
           set -eu
-          for f in $(git ls-files '*.sh') bin/settings-open; do sh -n "$f"; done
+          for f in $(git ls-files '*.sh') bin/settings-open bin/settings-shot; do sh -n "$f"; done
       - name: shellcheck
         run: |
           pip install shellcheck-py
-          shellcheck -S warning $(git ls-files '*.sh') bin/settings-open
+          shellcheck -S warning $(git ls-files '*.sh') bin/settings-open bin/settings-shot
 
   install:
     name: Sandbox install and uninstall

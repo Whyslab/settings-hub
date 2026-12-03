@@ -7,10 +7,14 @@ home's Trash; a nearly full disk is marked.
 import json
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 from conftest import ROOT
 from test_gui import BUS, xvfb  # noqa: F401 -- the fixture is used by name
+
+from settings_hub import strings
+from settings_hub.backends import disk_space as ds
 
 
 @pytest.mark.live
@@ -51,7 +55,11 @@ def test_disk_space_part(tmp_path, xvfb):  # noqa: F811
     r = json.loads(out.read_text())
     assert r["errors"] == [], r["errors"]
     assert r["counted"] and r["missing_rows"] == []
-    assert r["mount_titles"] and r["mount_titles"][0] == "Системный диск", r["mount_titles"]
+    # the disks are this machine's own: in a container "/" is an overlay, not a disk
+    real = ds.mounts()
+    first = (strings.SYS_MOUNT_NAMES.get(real[0].path) or Path(real[0].path).name
+             if real else None)
+    assert r["mount_titles"] and r["mount_titles"][0] == first, r["mount_titles"]
     assert r["disk_row_is_first_mount"]
     assert r["folders"][:1] == ["Видео"] and "Данные программ" in r["folders"], r["folders"]
     assert "~/Videos" in r["folder_paths"]

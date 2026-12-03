@@ -126,7 +126,7 @@ class FakeHypr:
     def read_one(self, option):
         return self.values.get(option, "")
 
-    def queue_read_all(self, on_done):
+    def queue_read_all(self, on_done, key=None):
         self.workers.submit(hypr.WORKER_READ, lambda: dict(self.values), on_done)
 
     def apply_now(self, values, read_back=True):
