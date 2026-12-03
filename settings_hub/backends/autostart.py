@@ -21,11 +21,11 @@ import logging
 import os
 import re
 import shlex
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import sysutil
 from ..binds import luaread
 from ..hypr import loads_settings_hub, lua_str
 
@@ -54,9 +54,7 @@ def state_path() -> Path:
     return Path(base) / "settings-hub" / "autostart.json"
 
 
-def hypr_dir() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "hypr"
+hypr_dir = sysutil.hypr_dir
 
 
 def command_from_exec(exec_line: str) -> str:
@@ -110,19 +108,7 @@ def build_lua(state: dict[str, Any]) -> str:
 
 def _atomic_write(path: Path, text: str) -> None:
     """0600: a command may carry a token, and ~/.config is readable by others."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    sysutil.write_atomic(path, text, mode=0o600, follow_links=False)
 
 
 NOTE_MAX = 80

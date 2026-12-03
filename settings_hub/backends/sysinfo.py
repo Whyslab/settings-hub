@@ -14,6 +14,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import sysutil
+
 TIMEOUT_S = 5
 
 
@@ -28,11 +30,7 @@ def _run(argv: list[str], timeout: float = TIMEOUT_S) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def _read(path: str | Path) -> str:
-    try:
-        return Path(path).read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""
+_read = sysutil.read_text
 
 
 def _os_name() -> str:

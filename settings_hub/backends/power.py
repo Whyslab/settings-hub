@@ -10,13 +10,12 @@ History: "power.profile" (a profile id) and "power.brightness" (percent).
 from __future__ import annotations
 
 import logging
-import os
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import sysutil
 from ..workers import Workers
 
 log = logging.getLogger(__name__)
@@ -33,27 +32,11 @@ Result = tuple[int, str, str]
 Runner = Callable[[list[str]], Result]
 
 
-# Parsed output must not depend on the session's language; odd bytes in a
-# device or network name must not raise (UnicodeDecodeError is no OSError).
-def c_locale() -> dict[str, str]:
-    return {**os.environ, "LC_ALL": "C.UTF-8"}  # English words, UTF-8 names; read now
-
-
 def _run(argv: list[str]) -> Result:
-    try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT_S,
-                              check=False,
-                              stdin=subprocess.DEVNULL, errors="replace", env=c_locale())
-    except (OSError, subprocess.SubprocessError) as exc:
-        return 127, "", str(exc)
-    return done.returncode, done.stdout, done.stderr
+    return sysutil.run(argv, TIMEOUT_S)
 
 
-def _read(path: str) -> str:
-    try:
-        return Path(path).read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""
+_read = sysutil.read_text
 
 
 @dataclass

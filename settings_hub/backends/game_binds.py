@@ -33,12 +33,12 @@ import logging
 import os
 import re
 import subprocess
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import sysutil
 from ..binds.parser import modmask, mods_text
 from ..hypr import loads_settings_hub, lua_str
 from ..workers import Workers
@@ -78,9 +78,7 @@ def state_path() -> Path:
     return Path(base) / "settings-hub" / "games.json"
 
 
-def hypr_dir() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "hypr"
+hypr_dir = sysutil.hypr_dir
 
 
 def lua_path() -> Path:
@@ -252,19 +250,7 @@ def build_lua(state: dict[str, Any]) -> str:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    sysutil.write_atomic(path, text, mode=0o644, follow_links=False)
 
 
 # ---- the backend -----------------------------------------------------------------
