@@ -7,7 +7,11 @@ command set, one hypridle restart), and the whole mode is one History group.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import tempfile
+from pathlib import Path
 from typing import Any, Protocol
 
 from .. import modes as hub_modes
@@ -140,3 +144,33 @@ class Controller:
         self.view.status(strings.MODE_APPLIED.format(
             name=strings.MODES[mode.id][0]))
         self.refresh()
+
+
+class FileView:
+    """The view for callers outside the window (the Rama control centre): which
+    modes are on, and the last message, go to a small JSON file it watches.
+    Written atomically, so a reader never sees half a file."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.active: list[str] = []
+        self.message = ""
+
+    def show_active(self, active: set[str]) -> None:
+        self.active = sorted(active)
+        self._write()
+
+    def status(self, text: str) -> None:
+        self.message = text
+        self._write()
+
+    def _write(self) -> None:
+        data = json.dumps({"active": self.active, "status": self.message}, ensure_ascii=False)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".modes-")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(data)
+            os.replace(tmp, self.path)
+        except OSError as exc:
+            log.warning("writing %s: %s", self.path, exc)

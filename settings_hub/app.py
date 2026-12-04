@@ -52,6 +52,7 @@ from .backends import (  # noqa: E402
     timelang,
     wallpaper,
 )
+from .controllers import modes as modes_ctl  # noqa: E402
 from .history import History  # noqa: E402
 from .theme import SCHEMES, Theme  # noqa: E402
 from .variables import backend as hypr_vars  # noqa: E402
@@ -187,6 +188,17 @@ class App(Gtk.Application):
         self.window = Window(self, history, self.workers, directory, backends,
                              settings=self.settings)
         self.settings.subscribe(self._on_setting)
+        # Other programs (the Rama control centre) switch modes with the "mode"
+        # action and ask which one is on with "modes-state"; the answer goes to
+        # modes-active.json. The same History, so undo takes the mode back too.
+        remote = modes_ctl.Controller(history, self.workers,
+                                      modes_ctl.FileView(directory / "modes-active.json"))
+        mode_action = Gio.SimpleAction.new("mode", GLib.VariantType.new("s"))
+        mode_action.connect("activate", lambda _a, v: remote.apply(v.get_string()))
+        self.add_action(mode_action)
+        state_action = Gio.SimpleAction.new("modes-state", None)
+        state_action.connect("activate", lambda *_: remote.refresh())
+        self.add_action(state_action)
         self.battery_alerts = devices.Alerts()
         if not os.environ.get(NO_ALERTS_ENV):
             GLib.timeout_add_seconds(BATTERY_FIRST_CHECK_S, self._first_battery_check)

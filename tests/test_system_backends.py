@@ -407,6 +407,17 @@ def test_history_does_not_claim_what_a_failed_backend_did_not_do():
     assert "refused" in view.messages[-1]
 
 
+def test_the_file_view_tells_other_programs_which_mode_is_on(tmp_path):
+    import json
+    path = tmp_path / "state" / "modes-active.json"
+    history = world()
+    mode_ctl.Controller(history, SyncWorkers(), mode_ctl.FileView(path)).apply("game")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["active"] == ["game"]
+    assert data["status"]  # the "mode is on" message, for the caller to show
+    assert not list(path.parent.glob(".modes-*"))  # no temp file left behind
+
+
 def test_turning_a_mode_off_finds_its_groups_and_undoes_only_them(tmp_path):
     log = hist.History(tmp_path / "history.jsonl")
     game = hub_modes.BY_ID["game"]
