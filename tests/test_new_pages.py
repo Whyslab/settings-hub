@@ -334,7 +334,8 @@ def test_notifications_set_dnd_needs_no_read_and_ends_in_the_wanted_state():
             panel = Panel(dnd=start)
             nb.Backend(None, runner=panel).set_dnd(want)
             assert panel.dnd is want
-            assert len(panel.calls) == (1 if start != want else 2)
+            flips = [c for c in panel.calls if c[0] == "hyprpanel"]  # busctl: who owns the name
+            assert len(flips) == (1 if start != want else 2)
 
 
 def test_notifications_sender_with_a_quote():
@@ -439,3 +440,68 @@ def test_notifications_a_lost_dnd_answer_is_not_a_missing_panel(monkeypatch):
 def test_notifications_sender_escapes_other_than_quotes_are_kept():
     text = r"[<{'id': <uint32 1>, 'app-name': <'Caf\u00e9 \'x\''>}>]"
     assert nb.parse_stored(text) == (1, [r"Caf\u00e9 'x'"])
+
+
+# ---- «Рама» takes the notifications -------------------------------------------
+
+
+class Rama:
+    """A stand-in for `rama ipc call notif ...` (and a HyprPanel that must not be asked)."""
+
+    def __init__(self, dnd=False, apps=("Telegram", "kitty", "Telegram")):
+        self.dnd, self.apps, self.calls = dnd, list(apps), []
+
+    def __call__(self, argv):
+        self.calls.append(argv)
+        if argv[0] == "hyprpanel" or argv[0] == "gsettings":
+            raise AssertionError(f"asked HyprPanel while «Рама» owns the name: {argv}")
+        if argv[1:4] == ["ipc", "call", "notif"]:
+            cmd = argv[4:]
+            if cmd == ["dnd"]:
+                return 0, "on\n" if self.dnd else "off\n"
+            if cmd[:1] == ["setDnd"]:
+                self.dnd = cmd[1] == "true"
+                return 0, "on\n" if self.dnd else "off\n"
+            if cmd == ["count"]:
+                return 0, f"{len(self.apps)}\n"
+            if cmd == ["apps"]:
+                return 0, json.dumps(self.apps) + "\n"
+            if cmd == ["clear"]:
+                self.apps = []
+                return 0, ""
+        return 1, ""
+
+
+@pytest.fixture
+def rama_owns(monkeypatch):
+    monkeypatch.setattr(nb.rama, "owner", lambda run: "rama")
+
+
+def test_rama_dnd_is_read_and_set_without_flipping(rama_owns):
+    fake = Rama(dnd=True)
+    b = nb.Backend(None, runner=fake)
+    assert b.read_dnd() is True
+    b.set_dnd(False)
+    assert fake.dnd is False and b.read_dnd() is False
+    assert not [c for c in fake.calls if "toggleDnd" in c]
+
+
+def test_rama_probe_counts_and_lists_senders_once(rama_owns, tmp_path):
+    b = nb.Backend(None, runner=Rama(), config=tmp_path / "config.json")
+    info = b.probe()
+    assert info.panel and info.stored == 3 and info.apps == ["Telegram", "kitty"]
+
+
+def test_rama_clear(rama_owns):
+    fake = Rama()
+    nb.Backend(None, runner=fake).clear()
+    assert fake.apps == []
+
+
+def test_rama_is_told_apart_from_hyprpanel_and_others():
+    kind = nb.rama.kind_of
+    assert kind(b"/usr/bin/qs\0-p\0/home/u/.local/share/rama/shell\0--no-color\0") == "rama"
+    assert kind(b"gjs\0-m\0/run/user/1000/hyprpanel-fresh.js\0") == "hyprpanel"
+    assert kind(b"/usr/bin/qs\0-c\0caelestia\0") == "other"   # another Quickshell shell
+    assert kind(b"vim\0rama.txt\0") == "other"
+    assert kind(b"/usr/bin/dunst\0") == "other"

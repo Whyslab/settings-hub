@@ -530,3 +530,27 @@ def test_stale_read_keeps_a_move_in_flight(conf):
     pairs = [(g.entries[0].before["*"]["right"], g.entries[0].after["*"]["right"])
              for g in history.groups()]
     assert pairs[0][1] == pairs[1][0]  # A->B, B->C: a chain, nothing lost
+
+
+RAMA = b"/usr/bin/qs\0-p\0/home/u/.local/share/rama/shell\0--no-color\0"
+
+
+def test_restart_beside_rama_stops_the_one_panel(tmp_path, conf, monkeypatch):
+    # «Рама» owns the notifications name; HyprPanel (777) runs without it.
+    fake = FakePanel(owner=4242, after_start=4242)
+    patch_proc(monkeypatch, {"4242": RAMA, "777": PANEL}, gone={"777"})
+    killed = []
+    monkeypatch.setattr(pb.os, "kill", lambda pid, sig: killed.append(pid))
+    backend = pb.Backend(Now(), runner=fake, config=conf, restart_script=script_in(tmp_path))
+    assert backend._panel_pid() == 777
+    backend.restart()
+    assert killed == [777] and fake.started  # Рама itself is never killed
+
+
+def test_beside_rama_two_panels_are_not_ours_to_choose(tmp_path, conf, monkeypatch):
+    fake = FakePanel(owner=4242)
+    patch_proc(monkeypatch, {"4242": RAMA, "777": PANEL, "778": PANEL})
+    backend = pb.Backend(Now(), runner=fake, config=conf, restart_script=script_in(tmp_path))
+    assert backend._panel_pid() is None
+    with pytest.raises(RuntimeError):
+        backend.restart()

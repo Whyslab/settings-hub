@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import rama
+
 log = logging.getLogger(__name__)
 
 BACKEND = "notifications"  # History backend name
@@ -217,6 +219,9 @@ class Backend:
 
     def read_dnd(self) -> bool | None:
         with self._dnd_lock:
+            if rama.owner(self.run) == "rama":
+                rc, out = rama.call(self.run, "dnd")
+                return (out == "on") if rc == 0 and out in ("on", "off") else None
             return self._read_dnd()
 
     def _read_dnd(self) -> bool | None:
@@ -230,6 +235,11 @@ class Backend:
 
     def set_dnd(self, on: bool) -> None:
         with self._dnd_lock:
+            if rama.owner(self.run) == "rama":
+                rc, out = rama.call(self.run, "setDnd", "true" if on else "false")
+                if rc != 0 or out != ("on" if on else "off"):
+                    raise RuntimeError(out or f"rama ipc call notif setDnd: {rc}")
+                return
             self._set_dnd(on)
 
     def _set_dnd(self, on: bool) -> None:
@@ -267,6 +277,25 @@ class Backend:
 
     def probe(self, with_dnd: bool = True) -> Info:
         info = Info(values=self.values())
+        if rama.owner(self.run) == "rama":
+            # «Рама» takes the notifications: everything below is hers.
+            if with_dnd:
+                info.dnd, info.dnd_read = self.read_dnd(), True
+            rc, out = rama.call(self.run, "count")
+            info.panel = rc == 0
+            if rc == 0 and out.isdigit():
+                info.stored = int(out)
+                rc, out = rama.call(self.run, "apps")
+                try:
+                    apps = json.loads(out) if rc == 0 else []
+                except ValueError:
+                    apps = []
+                seen: list[str] = []
+                for app in apps if isinstance(apps, list) else []:
+                    if isinstance(app, str) and app and app not in seen:
+                        seen.append(app[:NAME_MAX])
+                info.apps = seen[:APPS_MAX]
+            return info
         if shutil.which("hyprpanel"):
             if with_dnd:
                 info.dnd, info.dnd_read = self.read_dnd(), True
@@ -281,6 +310,11 @@ class Backend:
         return info
 
     def clear(self) -> None:
+        if rama.owner(self.run) == "rama":
+            rc, out = rama.call(self.run, "clear")
+            if rc != 0:
+                raise RuntimeError(out or f"rama ipc call notif clear: {rc}")
+            return
         rc, out = self.run(["hyprpanel", "clearNotifications"])
         if rc != 0:
             raise RuntimeError(out.strip() or f"hyprpanel clearNotifications: {rc}")

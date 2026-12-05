@@ -34,6 +34,7 @@ from typing import Any
 
 from .. import hypr
 from . import notifications as panel_cfg
+from . import rama
 
 log = logging.getLogger(__name__)
 
@@ -324,11 +325,20 @@ class Backend:
             return None
         pid = int(m.group(1))
         try:
-            cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ")
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes()
         except OSError:
             return None
+        cmdline = raw.replace(b"\0", b" ")
         # gjs running the panel's bundle (hyprpanel-fresh.sh extracts it), or hyprpanel
-        return pid if b"hyprpanel" in cmdline.lower() else None
+        if b"hyprpanel" in cmdline.lower():
+            return pid
+        # «Рама» takes the notifications and HyprPanel runs beside her without
+        # the name: then the panel is the one gjs on its bundle (not two: that
+        # is not ours to choose between). Any other owner (dunst) - not ours.
+        if rama.kind_of(raw) == "rama":
+            others = self._other_panels()
+            return others[0] if len(others) == 1 else None
+        return None
 
     @staticmethod
     def _other_panels(proc: Path = Path("/proc")) -> list[int]:
