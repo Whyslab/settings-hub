@@ -132,6 +132,11 @@ def parse_schema(text: str) -> tuple[Group, ...]:
     return tuple(groups)
 
 
+def js_round(n: float) -> int:
+    """Math.round of Theme.qml: halves go up (Python's round goes to even)."""
+    return math.floor(n + 0.5)
+
+
 def value_of(raw: dict[str, Any], item: Item) -> Any:
     """What the shell uses for this variable (same rules as Theme.qml)."""
     v = raw.get(item.key)
@@ -149,7 +154,7 @@ def value_of(raw: dict[str, Any], item: Item) -> Any:
         lo = item.lo if item.lo is not None else -math.inf
         hi = item.hi if item.hi is not None else math.inf
         n = max(lo, min(hi, float(v)))
-        return int(round(n)) if item.kind == "int" else n
+        return js_round(n) if item.kind == "int" else n
     return v if isinstance(v, str) and COLOR.match(v) else item.default
 
 
@@ -220,10 +225,11 @@ class Backend:
             if isinstance(value, bool) or not isinstance(value, (int, float)) \
                     or not math.isfinite(value):
                 raise ValueError(f"{item.title}: нужно число")
-            if (item.lo is not None and value < item.lo) or \
-                    (item.hi is not None and value > item.hi):
-                raise ValueError(f"{item.title}: от {item.lo:g} до {item.hi:g}")
-            return int(round(value)) if item.kind == "int" else round(float(value), 4)
+            if item.lo is not None and value < item.lo:
+                raise ValueError(f"{item.title}: не меньше {item.lo:g}")
+            if item.hi is not None and value > item.hi:
+                raise ValueError(f"{item.title}: не больше {item.hi:g}")
+            return js_round(value) if item.kind == "int" else round(float(value), 4)
         text = str(value or "").strip()
         if text and not COLOR.match(text):
             raise ValueError(f"{item.title}: цвет пишется как #rrggbb")

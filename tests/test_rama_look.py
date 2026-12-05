@@ -110,6 +110,14 @@ def test_reset_puts_defaults_back_and_keeps_foreign_keys(backend):
     assert json.loads(backend.path.read_text()) == {"keep": 1}
 
 
+def test_rounding_matches_the_shell(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text(json.dumps({"frame": 2.5}))
+    assert backend.values()["frame"] == 3  # Math.round, not round-half-even
+    backend.write({"frame": 4.5})
+    assert json.loads(backend.path.read_text())["frame"] == 5
+
+
 def test_history_reads_and_applies(backend):
     backend.apply({"widgets": False, "junk": 1})
     assert backend.read(["widgets", "junk"]) == {"widgets": False}

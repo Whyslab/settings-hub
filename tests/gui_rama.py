@@ -69,6 +69,8 @@ page.controls["glow"].switch.set_active(False)
 spin(1.0)
 page.controls["spring"].switch.set_active(False)
 spin(1.0)
+page.controls["frame"].spin.set_value(8)
+spin(0.1)
 page.controls["frame"].spin.set_value(10)
 spin(1.0)
 entry = page.controls["color.bg"].entry

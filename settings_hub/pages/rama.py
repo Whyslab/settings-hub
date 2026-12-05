@@ -14,7 +14,7 @@ from typing import Any
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
 
 from .. import strings  # noqa: E402
 from ..backends import rama_look as rb  # noqa: E402
@@ -34,6 +34,8 @@ class RamaPage(Page):
     def build(self) -> None:
         self.backend = self.ctx.backends.get(rb.BACKEND) or rb.Backend(self.ctx.workers)
         self._writing = 0
+        # Numbers: spin arrows clicked fast are one change, written 0.4 s after the last.
+        self._pending: dict[str, tuple[Any, Any, int]] = {}  # key -> (before, value, timer)
         self.values: dict[str, Any] = {}
         self.banner = self.add_group(Group())
         self.banner_row = self.banner.add(Row(""))
@@ -67,6 +69,8 @@ class RamaPage(Page):
         self.refresh()
 
     def refresh(self) -> None:
+        if self._pending:  # a number is about to be written: do not show the old one
+            return
         self.values = self.backend.values()
         ok = rb.installed()
         broken = self.backend.broken()
@@ -96,6 +100,23 @@ class RamaPage(Page):
             return
         if item.kind == "color" and value == "":
             value = item.default
+        if item.kind in ("int", "float"):
+            first = self._pending.pop(key, None)
+            if first is not None:
+                GLib.source_remove(first[2])
+                before = first[0]
+            timer = GLib.timeout_add(400, self._flush, key)
+            self._pending[key] = (before, value, timer)
+            return
+        self._write(key, before, value)
+
+    def _flush(self, key: str) -> bool:
+        before, value, _timer = self._pending.pop(key)
+        self._write(key, before, value)
+        return GLib.SOURCE_REMOVE
+
+    def _write(self, key: str, before: Any, value: Any) -> None:
+        item = self.items[key]
         if before == value:
             return
         self.values[key] = value
@@ -116,6 +137,9 @@ class RamaPage(Page):
                                 key=object())
 
     def _reset(self) -> None:
+        for _before, _value, timer in self._pending.values():  # reset wins over a typed number
+            GLib.source_remove(timer)
+        self._pending.clear()
         before = dict(self.values)
 
         def done(_result, error: BaseException | None) -> None:
