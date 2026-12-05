@@ -1,79 +1,159 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from settings_hub import registry, strings
 from settings_hub.backends import rama_look as rb
 
-
-def test_missing_file_means_everything_on(tmp_path):
-    b = rb.Backend(path=tmp_path / "rama" / "settings.json")
-    assert b.values() == {k: True for k in rb.SWITCHES}
-    assert not b.broken()
-
-
-def test_off_is_written_on_is_left_out_and_other_keys_kept(tmp_path):
-    path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"future": 1, "glow": False}))
-    b = rb.Backend(path=path)
-    b.write({"glow": True, "flash": False, "spring": False, "amber": False})
-    raw = json.loads(path.read_text())
-    assert raw == {"future": 1, "flash": False, "motion": "calm", "colors": "one"}
-    assert b.values()["spring"] is False and b.values()["glow"] is True
-    b.write({"spring": True, "amber": True, "flash": True})
-    assert json.loads(path.read_text()) == {"future": 1}
-
-
-def test_a_broken_file_is_never_overwritten(tmp_path):
-    path = tmp_path / "settings.json"
-    path.write_text("{not json")
-    b = rb.Backend(path=path)
-    assert b.broken() and b.values()["glow"] is True
-    with pytest.raises(ValueError):
-        b.write({"glow": False})
-    assert path.read_text() == "{not json"
+SCHEMA = {"version": 1, "groups": [
+    {"id": "frame", "title": "Рама", "items": [
+        {"key": "glow", "kind": "bool", "default": True, "title": "Свечение"},
+        {"key": "frame", "kind": "int", "default": 6, "lo": 0, "hi": 20, "title": "Толщина"},
+        {"key": "glowStrength", "kind": "float", "default": 0.5, "lo": 0.1, "hi": 1.0,
+         "step": 0.05, "unit": "%", "title": "Яркость"},
+        {"key": "spring", "kind": "bool", "default": True, "title": "Пружина"},
+        {"key": "amber", "kind": "bool", "default": True, "title": "Янтарь"},
+        {"key": "flash", "kind": "bool", "default": False, "title": "Блик"},
+    ]},
+    {"id": "colors", "title": "Цвета", "note": "пусто — от темы", "items": [
+        {"key": "color.bg", "kind": "color", "default": "", "title": "Фон"},
+        {"key": "color.rec", "kind": "color", "default": "#ff4b3e", "title": "Запись"},
+        {"key": "bad", "kind": "weird", "default": 1, "title": "не годится"},
+        {"key": "glow", "kind": "bool", "default": False, "title": "повтор"},
+    ]},
+    {"id": "desk", "title": "Стол", "items": [
+        {"key": "widgets", "kind": "bool", "default": True, "title": "Виджеты"},
+    ]},
+]}
 
 
-def test_unknown_switch_is_refused(tmp_path):
+@pytest.fixture
+def backend(tmp_path):
+    schema = tmp_path / "settings-schema.json"
+    schema.write_text(json.dumps(SCHEMA, ensure_ascii=False))
+    return rb.Backend(path=tmp_path / "rama" / "settings.json", schema=schema)
+
+
+def test_schema_is_read_and_bad_items_dropped(backend):
+    groups = backend.groups()
+    assert [g.id for g in groups] == ["frame", "colors", "desk"]
+    assert [i.key for i in groups[1].items] == ["color.bg", "color.rec"]  # weird and repeat out
+    assert groups[1].note == "пусто — от темы"
+
+
+def test_missing_file_means_defaults(backend):
+    v = backend.values()
+    assert v["glow"] is True and v["flash"] is False and v["frame"] == 6
+    assert v["color.bg"] == "" and v["color.rec"] == "#ff4b3e"
+
+
+def test_default_is_left_out_and_other_keys_kept(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text(json.dumps({"keep": "me"}))
+    backend.write({"glow": False, "frame": 10, "glowStrength": 0.75, "color.bg": "#112233"})
+    assert json.loads(backend.path.read_text()) == {
+        "keep": "me", "glow": False, "frame": 10, "glowStrength": 0.75, "color.bg": "#112233"}
+    backend.write({"glow": True, "frame": 6, "color.bg": ""})
+    assert json.loads(backend.path.read_text()) == {"keep": "me", "glowStrength": 0.75}
+
+
+def test_values_out_of_range_or_wrong_are_refused(backend):
+    for change in ({"frame": 99}, {"frame": "6"}, {"frame": True}, {"glow": 1},
+                   {"color.bg": "red"}, {"glowStrength": float("nan")}):
+        with pytest.raises(ValueError):
+            backend.write(change)
     with pytest.raises(KeyError):
-        rb.Backend(path=tmp_path / "s.json").write({"nope": False})
+        backend.write({"nope": 1})
+    assert not backend.path.exists()
 
 
-def test_history_reads_and_applies(tmp_path):
-    b = rb.Backend(path=tmp_path / "s.json")
-    b.apply({"widgets": False, "junk": 1})
-    assert b.read(["widgets", "junk"]) == {"widgets": False}
+def test_read_clamps_like_the_shell(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text(json.dumps({"frame": 500, "glowStrength": "x", "color.bg": "#zz"}))
+    v = backend.values()
+    assert v["frame"] == 20 and v["glowStrength"] == 0.5 and v["color.bg"] == ""
 
 
-def test_the_shell_reads_the_same_words():
-    """Theme.qml: settings[key] !== false; motion !== "calm"; colors === "one"."""
-    theme = (registry.ROOT.parent / "rama" / "shell" / "Theme.qml")
-    if not theme.exists():
-        pytest.skip("rama project is not next to settings-hub")
-    text = theme.read_text()
-    for key in rb.SWITCHES:
-        if key in rb.WORDS:
-            name, _on, off = rb.WORDS[key]
-            assert f'settings.{name}' in text and f'"{off}"' in text
-        else:
-            assert f'on("{key}")' in text
+def test_old_words_read_as_off_and_are_cleared(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text(json.dumps({"motion": "calm", "colors": "one"}))
+    v = backend.values()
+    assert v["spring"] is False and v["amber"] is False
+    backend.write({"spring": True})
+    assert json.loads(backend.path.read_text()) == {"colors": "one"}
+    backend.path.write_text(json.dumps({"motion": "fast"}))  # a word she may learn later
+    backend.write({"spring": True})
+    assert json.loads(backend.path.read_text()) == {"motion": "fast"}
 
 
-def test_every_switch_has_words_and_a_search_row():
-    for key in rb.SWITCHES:
-        title, hint = strings.RAMA_SWITCHES[key]
-        assert title and hint
-        assert key in strings.PAGES["rama"]["rows"]
+def test_a_broken_file_is_never_overwritten(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text("{oops")
+    assert backend.broken()
+    with pytest.raises(ValueError):
+        backend.write({"glow": False})
+    assert backend.path.read_text() == "{oops"
 
 
-def test_an_empty_file_is_all_on_and_a_foreign_word_is_kept(tmp_path):
-    path = tmp_path / "settings.json"
-    path.write_text("")
-    b = rb.Backend(path=path)
-    assert not b.broken() and b.values()["glow"] is True
-    path.write_text(json.dumps({"motion": "fast"}))
-    b.write({"spring": True})
-    assert json.loads(path.read_text()) == {"motion": "fast"}
+def test_an_empty_file_is_defaults(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text("")
+    assert not backend.broken() and backend.values()["glow"] is True
+
+
+def test_reset_puts_defaults_back_and_keeps_foreign_keys(backend):
+    backend.path.parent.mkdir(parents=True)
+    backend.path.write_text(json.dumps({"glow": False, "frame": 3, "keep": 1}))
+    before = backend.reset_all()
+    assert before["glow"] is False and before["frame"] == 3
+    assert json.loads(backend.path.read_text()) == {"keep": 1}
+
+
+def test_history_reads_and_applies(backend):
+    backend.apply({"widgets": False, "junk": 1})
+    assert backend.read(["widgets", "junk"]) == {"widgets": False}
+
+
+def test_no_schema_means_nothing_to_set(tmp_path):
+    b = rb.Backend(path=tmp_path / "s.json", schema=tmp_path / "missing.json")
+    assert b.groups() == () and b.values() == {}
+    (tmp_path / "broken.json").write_text("[1, 2")
+    assert rb.Backend(path=tmp_path / "s.json", schema=tmp_path / "broken.json").groups() == ()
+
+
+def _real_schema() -> Path:
+    for path in (registry.ROOT.parent / "rama" / "shell" / "settings-schema.json",
+                 rb.schema_path()):
+        if path.exists():
+            return path
+    pytest.skip("rama's settings-schema.json is not here")
+    raise AssertionError  # unreachable: skip raises
+
+
+def test_every_variable_of_the_real_shell_has_a_search_row():
+    groups = rb.parse_schema(_real_schema().read_text())
+    rows = strings.PAGES["rama"]["rows"]
+    keys = [i.key for g in groups for i in g.items]
+    assert len(keys) > 30
+    for g in groups:
+        for i in g.items:
+            assert i.key in rows, i.key
+            assert rows[i.key][0] == i.title, i.key
+
+
+def test_the_shell_reads_every_variable():
+    """Each key of the schema is used somewhere in her QML or scripts."""
+    path = _real_schema()
+    shell = path.parent
+    text = "".join(p.read_text(errors="replace") for p in shell.rglob("*.qml"))
+    system = shell.parent / "system"
+    if system.exists():
+        text += "".join(p.read_text(errors="replace") for p in system.glob("*.sh"))
+    for g in rb.parse_schema(path.read_text()):
+        for i in g.items:
+            name = i.key.split(".", 1)[1] if i.key.startswith("color.") else i.key
+            assert f'"{i.key}"' in text or f'"{name}"' in text or f"{name} " in text, i.key
 
 
 def test_edit_widgets_reports_an_old_or_missing_shell(tmp_path, monkeypatch):

@@ -61,21 +61,36 @@ out: dict = {}
 win.show_page("rama")
 spin(2.0)
 page = win._pages["rama"]
-out["shown"] = {k: s.get_active() for k, s in page.switches.items()}
-out["sensitive"] = page.switches["glow"].get_sensitive()
+out["shown"] = {k: c.value() for k, c in page.controls.items()}
+out["sensitive"] = page.controls["glow"].widget.get_sensitive()
 out["banner"] = page.banner.get_visible()
 shoot("rama-1")
-page.switches["glow"].set_active(False)
+page.controls["glow"].switch.set_active(False)
 spin(1.0)
-page.switches["spring"].set_active(False)
+page.controls["spring"].switch.set_active(False)
+spin(1.0)
+page.controls["frame"].spin.set_value(10)
+spin(1.0)
+entry = page.controls["color.bg"].entry
+entry.set_text("#203040")
+entry.emit("activate")
 spin(1.0)
 out["after_off"] = json.loads(backend.path.read_text())
+entry.set_text("red")
+entry.emit("activate")
+spin(1.0)
+out["bad_color_kept"] = json.loads(backend.path.read_text())
+out["shown_bad"] = entry.get_text()
 shoot("rama-2")
 win.undo_last()
 spin(1.5)
 out["after_undo"] = json.loads(backend.path.read_text())
-out["shown_after_undo"] = {k: s.get_active() for k, s in page.switches.items()}
+page.reset_button.emit("clicked")
+spin(1.5)
+out["after_reset"] = json.loads(backend.path.read_text())
+win.undo_last()
+spin(1.5)
+out["after_reset_undo"] = json.loads(backend.path.read_text())
 out["history"] = [[e.key for e in g.entries] for g in history.groups()]
 out["errors"] = errors
 out_path.write_text(json.dumps(out, ensure_ascii=False))
-workers.stop() if hasattr(workers, "stop") else None

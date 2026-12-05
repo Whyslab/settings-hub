@@ -21,6 +21,19 @@ def test_rama_page_in_the_window(tmp_path, xvfb):  # noqa: F811
     shell = home / ".local" / "share" / "rama" / "shell"
     shell.mkdir(parents=True)
     (shell / "shell.qml").write_text("")
+    (shell / "settings-schema.json").write_text(json.dumps({"groups": [
+        {"id": "frame", "title": "Рама экрана", "items": [
+            {"key": "glow", "kind": "bool", "default": True, "title": "Свечение", "hint": "h"},
+            {"key": "flash", "kind": "bool", "default": True, "title": "Блик"},
+            {"key": "frame", "kind": "int", "default": 6, "lo": 0, "hi": 20, "unit": "px",
+             "title": "Толщина рамы"}]},
+        {"id": "colors", "title": "Цвета", "note": "Пусто — от темы.", "items": [
+            {"key": "color.bg", "kind": "color", "default": "", "title": "Рама и панели"}]},
+        {"id": "motion", "title": "Движение", "items": [
+            {"key": "spring", "kind": "bool", "default": True, "title": "Пружинистые панели"}]},
+        {"id": "desk", "title": "Стол", "items": [
+            {"key": "widgets", "kind": "bool", "default": True, "title": "Виджеты"}]}]},
+        ensure_ascii=False))
     stubs = tmp_path / "stubs"
     stubs.mkdir()
     for name in ("rama", "hyprctl"):
@@ -48,8 +61,14 @@ def test_rama_page_in_the_window(tmp_path, xvfb):  # noqa: F811
     r = json.loads(out.read_text())
     assert r["errors"] == []
     assert r["shown"]["flash"] is False and r["shown"]["glow"] is True
+    assert r["shown"]["frame"] == 6 and r["shown"]["color.bg"] == ""
     assert r["sensitive"] and not r["banner"]
-    assert r["after_off"] == {"flash": False, "keep": "me", "glow": False, "motion": "calm"}
-    assert r["after_undo"] == {"flash": False, "keep": "me", "glow": False}  # last change back
-    assert r["shown_after_undo"]["spring"] is True
-    assert ["glow"] in r["history"] and ["spring"] in r["history"]
+    assert r["after_off"] == {"flash": False, "keep": "me", "glow": False, "spring": False,
+                              "frame": 10, "color.bg": "#203040"}
+    assert r["bad_color_kept"] == r["after_off"]  # «red» refused, file untouched
+    assert r["shown_bad"] == "#203040"
+    assert r["after_undo"] == {"flash": False, "keep": "me", "glow": False, "spring": False,
+                               "frame": 10}  # last change back
+    assert r["after_reset"] == {"keep": "me"}
+    assert r["after_reset_undo"] == r["after_undo"]
+    assert ["glow"] in r["history"] and ["frame"] in r["history"]
