@@ -46,6 +46,7 @@ from .backends import (  # noqa: E402
     notifications,
     panel,
     power,
+    rama_look,
     screen_sleep,
     screenshots,
     themes,
@@ -174,7 +175,7 @@ class App(Gtk.Application):
         backends[game_binds.BACKEND] = game_binds.Backend(self.workers)
         game_binds.register(history, backends[game_binds.BACKEND])
         for module in (monitor, notifications, autostart, minimize_anim, appearance, panel,
-                       lockscreen, default_apps, clipboard, screenshots):
+                       lockscreen, default_apps, clipboard, screenshots, rama_look):
             backends[module.BACKEND] = module.Backend(self.workers)
             module.register(history, backends[module.BACKEND])
         backends[backups.BACKEND] = backups.Backend(self.workers)  # nothing to undo

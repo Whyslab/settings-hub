@@ -55,7 +55,7 @@ class Controller:
                             current[(backend, key)] = values[key]
             return current
 
-        self.workers.submit(WORKER, job, self._read_done, key="refresh")
+        self.workers.submit(WORKER, job, self._read_done, key=("refresh", id(self)))
 
     def _read_done(self, current: dict[tuple[str, str], Any] | None,
                    error: BaseException | None) -> None:

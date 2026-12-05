@@ -62,6 +62,8 @@ SHAPES = {
     "appearance": '<path d="M4 19l5-14h1l5 14M6.2 13.5h7.6"/><path d="M17 11v8M15 14.5h4"/>',
     "panel": ('<rect x="3" y="4" width="18" height="16" rx="2"/>'
               '<path d="M3 9h18M6.5 6.5h.01M10 6.5h4"/>'),
+    "rama": ('<rect x="3" y="4" width="18" height="16" rx="2"/>'
+             '<rect x="6.5" y="7.5" width="11" height="9" rx="3"/>'),
     "lockscreen": ('<rect x="5" y="11" width="14" height="9" rx="2"/>'
                    '<path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>'),
     "default-apps": ('<rect x="4" y="4" width="7" height="7" rx="1.5"/>'

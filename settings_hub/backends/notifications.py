@@ -135,6 +135,7 @@ class Info:
     values: dict[str, Any] = field(default_factory=dict)  # config keys, defaults filled in
     stored: int | None = None
     apps: list[str] = field(default_factory=list)  # senders of stored notifications
+    rama: bool = False  # «Рама» takes the notifications (position etc. are HyprPanel's)
 
 
 class Backend:
@@ -279,6 +280,7 @@ class Backend:
         info = Info(values=self.values())
         if rama.owner(self.run) == "rama":
             # «Рама» takes the notifications: everything below is hers.
+            info.rama = True
             if with_dnd:
                 info.dnd, info.dnd_read = self.read_dnd(), True
             rc, out = rama.call(self.run, "count")

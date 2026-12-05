@@ -45,6 +45,9 @@ class NotificationsPage(Page):
         self.banner = self.add_group(Group())
         self.banner.add(Row(strings.NOTIF_NO_PANEL))
         self.banner.set_visible(False)
+        self.rama_note = self.add_group(Group())
+        self.rama_note.add(Row(strings.NOTIF_RAMA, strings.NOTIF_RAMA_HINT))
+        self.rama_note.set_visible(False)
 
         show = self.add_group(Group(strings.NOTIF_SHOW_GROUP))
         self.controls: dict[str, fields.Control] = {}
@@ -115,6 +118,7 @@ class NotificationsPage(Page):
             info.dnd, info.panel = self.info.dnd, info.panel or self.info.panel
         self.info = info
         self.banner.set_visible(not info.panel)
+        self.rama_note.set_visible(info.rama)
         for key, ctl in self.controls.items():
             if key in self._pending:
                 continue
