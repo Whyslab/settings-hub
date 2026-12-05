@@ -96,7 +96,7 @@ class RamaPage(Page):
             value = self.backend.check(item, value)
         except ValueError as error:
             self.ctx.status(strings.RAMA_FAILED.format(error=error))
-            self.controls[key].set(before)
+            self.controls[key].set(self._pending[key][1] if key in self._pending else before)
             return
         if item.kind == "color" and value == "":
             value = item.default
@@ -113,6 +113,8 @@ class RamaPage(Page):
     def _flush(self, key: str) -> bool:
         before, value, _timer = self._pending.pop(key)
         self._write(key, before, value)
+        if not self._pending and not self._writing:
+            self.refresh()  # nothing written (back to the start): catch up on skipped refreshes
         return GLib.SOURCE_REMOVE
 
     def _write(self, key: str, before: Any, value: Any) -> None:
