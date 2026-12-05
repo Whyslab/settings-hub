@@ -64,9 +64,12 @@ class Backend:
 
     def _load(self) -> dict[str, Any]:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return {}
+        if not text.strip():
+            return {}  # empty: the shell reads it as {} too
+        raw = json.loads(text)
         if not isinstance(raw, dict):
             raise ValueError(f"{self.path}: not an object")
         return raw
@@ -95,7 +98,8 @@ class Backend:
                 if key in WORDS:
                     name, _yes, no = WORDS[key]
                     if on:
-                        raw.pop(name, None)
+                        if raw.get(name) == no:  # a word the shell may learn later stays
+                            raw.pop(name)
                     else:
                         raw[name] = no
                 elif on:
@@ -111,10 +115,17 @@ class Backend:
         cmd = rama_command()
         if not cmd:
             raise RuntimeError("rama не установлена")
-        r = subprocess.run([cmd, "ipc", "call", "desk", "edit"], capture_output=True,
-                           text=True, timeout=10)
-        if r.returncode != 0:
-            raise RuntimeError((r.stderr or r.stdout).strip() or f"rama: {r.returncode}")
+        try:
+            r = subprocess.run([cmd, "ipc", "call", "desk", "edit"], capture_output=True,
+                               text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("«Рама» не ответила за 10 секунд") from None
+        said = (r.stdout + r.stderr).strip()
+        if "No running instances" in said:
+            raise RuntimeError("«Рама» не запущена")
+        # an old shell without the target: qs prints this and exits with 0
+        if r.returncode != 0 or "not found" in said.lower():
+            raise RuntimeError(said or f"rama: {r.returncode}")
 
     # ---- History's Applier -------------------------------------------------
 

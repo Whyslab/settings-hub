@@ -64,3 +64,32 @@ def test_every_switch_has_words_and_a_search_row():
         title, hint = strings.RAMA_SWITCHES[key]
         assert title and hint
         assert key in strings.PAGES["rama"]["rows"]
+
+
+def test_an_empty_file_is_all_on_and_a_foreign_word_is_kept(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text("")
+    b = rb.Backend(path=path)
+    assert not b.broken() and b.values()["glow"] is True
+    path.write_text(json.dumps({"motion": "fast"}))
+    b.write({"spring": True})
+    assert json.loads(path.read_text()) == {"motion": "fast"}
+
+
+def test_edit_widgets_reports_an_old_or_missing_shell(tmp_path, monkeypatch):
+    import subprocess as sp
+    answers = iter([(0, "Target not found.\n", ""), (255, "", "No running instances for x"),
+                    (0, "", "")])
+
+    def fake(argv, **kw):
+        rc, out, err = next(answers)
+        return sp.CompletedProcess(argv, rc, out, err)
+
+    monkeypatch.setattr(rb, "rama_command", lambda: "/bin/rama")
+    monkeypatch.setattr(rb.subprocess, "run", fake)
+    b = rb.Backend(path=tmp_path / "s.json")
+    with pytest.raises(RuntimeError, match="not found"):
+        b.edit_widgets()
+    with pytest.raises(RuntimeError, match="не запущена"):
+        b.edit_widgets()
+    b.edit_widgets()

@@ -29,6 +29,7 @@ class RamaPage(Page):
     def build(self) -> None:
         self.backend = self.ctx.backends.get(rb.BACKEND) or rb.Backend(self.ctx.workers)
         self._quiet = False
+        self._writing = 0
         self.values: dict[str, bool] = {}
         self.banner = self.add_group(Group())
         self.banner_row = self.banner.add(Row(""))
@@ -74,8 +75,10 @@ class RamaPage(Page):
         if before == on:
             return
         self.values[key] = on
+        self._writing += 1
 
         def done(_result, error: BaseException | None) -> None:
+            self._writing -= 1
             if error is not None:
                 self.ctx.status(strings.RAMA_FAILED.format(error=error))
                 self.refresh()
@@ -83,7 +86,8 @@ class RamaPage(Page):
             label = strings.RAMA_SWITCHES[key][0]
             self.ctx.history.record([(rb.BACKEND, key, label, before, on)])
             self.ctx.status(strings.RAMA_APPLIED.format(name=label))
-            self.refresh()
+            if not self._writing:  # a quick second toggle is still on its way: no flicker
+                self.refresh()
 
         self.ctx.workers.submit(rb.WORKER, lambda: self.backend.write({key: on}), done,
                                 key=object())

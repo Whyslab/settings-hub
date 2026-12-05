@@ -25,8 +25,11 @@ def kind_of(cmdline: bytes) -> str:
     low = cmdline.lower()
     if b"hyprpanel" in low:
         return "hyprpanel"
-    argv0 = low.split(b"\0", 1)[0].rsplit(b"/", 1)[-1]
-    if argv0 in (b"qs", b"quickshell") and b"rama" in low:
+    args = low.split(b"\0")
+    argv0 = args[0].rsplit(b"/", 1)[-1]
+    # her config dir: …/rama/shell (installed copy or the project), or a dir named rama
+    if argv0 in (b"qs", b"quickshell") and any(
+            a.rstrip(b"/").endswith((b"/rama/shell", b"/rama")) for a in args[1:]):
         return "rama"
     return "other"
 

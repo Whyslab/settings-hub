@@ -504,4 +504,6 @@ def test_rama_is_told_apart_from_hyprpanel_and_others():
     assert kind(b"gjs\0-m\0/run/user/1000/hyprpanel-fresh.js\0") == "hyprpanel"
     assert kind(b"/usr/bin/qs\0-c\0caelestia\0") == "other"   # another Quickshell shell
     assert kind(b"vim\0rama.txt\0") == "other"
+    assert kind(b"/usr/bin/qs\0-p\0/home/u/.config/quickshell/diorama\0") == "other"
+    assert kind(b"qs\0-p\0/home/u/Projects/rama/shell/\0") == "rama"
     assert kind(b"/usr/bin/dunst\0") == "other"
