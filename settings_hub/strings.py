@@ -382,6 +382,7 @@ TH_TARGETS = {
     "borders": "Рамки окон",
     "gtk": "Программы GTK",
     "lock": "Экран блокировки",
+    "rama": "Рама",
 }
 TH_AS_SYSTEM = "Как у системы"
 TH_CUSTOM_GROUP = TH_ROWS["custom"][0]

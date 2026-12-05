@@ -40,7 +40,7 @@ WORKER = "themes"
 SYSTEM_KEY = "theme.system"
 WALLS_KEY = "theme.wallpapers"
 AS_SYSTEM = "system"
-TARGETS = ("panel", "rofi", "settings", "kitty", "borders", "gtk", "lock")
+TARGETS = ("panel", "rofi", "settings", "kitty", "borders", "gtk", "lock", "rama")
 TIMEOUT_S = 180  # a theme with wallpapers rebuilds the login screen picture too
 READ_TIMEOUT_S = 20
 
