@@ -24,6 +24,11 @@ SCHEMA = {"version": 1, "groups": [
     ]},
     {"id": "desk", "title": "Стол", "items": [
         {"key": "widgets", "kind": "bool", "default": True, "title": "Виджеты"},
+        {"key": "side", "kind": "choice", "default": "rb", "title": "Сторона",
+         "choices": [["rb", "Справа внизу"], ["top", "Сверху"], ["top", "повтор"], [1, "x"]]},
+        {"key": "noChoices", "kind": "choice", "default": "a", "title": "без вариантов"},
+        {"key": "badDefault", "kind": "choice", "default": "z", "title": "не из списка",
+         "choices": [["a", "А"]]},
     ]},
 ]}
 
@@ -40,6 +45,22 @@ def test_schema_is_read_and_bad_items_dropped(backend):
     assert [g.id for g in groups] == ["frame", "colors", "desk"]
     assert [i.key for i in groups[1].items] == ["color.bg", "color.rec"]  # weird and repeat out
     assert groups[1].note == "пусто — от темы"
+
+
+def test_choice_is_read_written_and_checked(backend):
+    side = backend.items()["side"]
+    assert side.choices == (("rb", "Справа внизу"), ("top", "Сверху"))  # repeat and non-text out
+    assert "noChoices" not in backend.items() and "badDefault" not in backend.items()
+    assert backend.values()["side"] == "rb"
+    backend.write({"side": "top"})
+    assert json.loads(backend.path.read_text()) == {"side": "top"}
+    assert backend.values()["side"] == "top"
+    with pytest.raises(ValueError):
+        backend.write({"side": "left"})
+    backend.path.write_text(json.dumps({"side": "nowhere"}))
+    assert backend.values()["side"] == "rb"  # unknown word: the default, as the shell reads it
+    backend.write({"side": "rb"})
+    assert json.loads(backend.path.read_text()) == {}
 
 
 def test_missing_file_means_defaults(backend):

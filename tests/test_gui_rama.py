@@ -30,7 +30,11 @@ def test_rama_page_in_the_window(tmp_path, xvfb):  # noqa: F811
         {"id": "colors", "title": "Цвета", "note": "Пусто — от темы.", "items": [
             {"key": "color.bg", "kind": "color", "default": "", "title": "Рама и панели"}]},
         {"id": "motion", "title": "Движение", "items": [
-            {"key": "spring", "kind": "bool", "default": True, "title": "Пружинистые панели"}]},
+            {"key": "spring", "kind": "bool", "default": True, "title": "Пружинистые панели"},
+            {"key": "toastsSide", "kind": "choice", "default": "right-bottom",
+             "title": "Откуда выезжают уведомления",
+             "choices": [["right-bottom", "Справа внизу"], ["right-top", "Справа вверху"],
+                         ["top", "Сверху по центру"]]}]},
         {"id": "desk", "title": "Стол", "items": [
             {"key": "widgets", "kind": "bool", "default": True, "title": "Виджеты"}]}]},
         ensure_ascii=False))
@@ -72,3 +76,7 @@ def test_rama_page_in_the_window(tmp_path, xvfb):  # noqa: F811
     assert r["after_reset"] == {"keep": "me"}
     assert r["after_reset_undo"] == r["after_undo"]
     assert ["glow"] in r["history"] and ["frame"] in r["history"]
+    assert r["shown"]["toastsSide"] == "right-bottom"
+    assert r["choice_labels"] == ["Справа внизу", "Справа вверху", "Сверху по центру"]
+    assert r["after_choice"] == dict(r["after_undo"], toastsSide="top")
+    assert r["after_choice_undo"] == r["after_undo"]

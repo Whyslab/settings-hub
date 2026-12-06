@@ -1,7 +1,7 @@
 """The «Рама» page: every variable of the shell.
 
 What is shown comes from the shell's own description (settings-schema.json,
-backends.rama_look): switches, numbers and colors, in her groups. Values go to
+backends.rama_look): switches, numbers, colors and choices, in her groups. Values go to
 ~/.config/rama/settings.json; the shell watches the file, so a change shows at
 once. Changes go to History (Ctrl+Z takes them back). "Move widgets" starts
 the shell's edit mode; "Reset" puts every variable back to its default.
@@ -27,7 +27,8 @@ from .base import Page  # noqa: E402
 def _var(item: rb.Item) -> Var:
     kind = "str" if item.kind == "color" else item.kind
     return Var(option=item.key, kind=kind, default=item.default, lo=item.lo, hi=item.hi,
-               step=item.step, page="rama", unit=item.unit)
+               step=item.step, page="rama", unit=item.unit,
+               choices=tuple(v for v, _ in item.choices))
 
 
 class RamaPage(Page):
@@ -45,7 +46,8 @@ class RamaPage(Page):
         for group in self.backend.groups():
             box = self.add_group(Group(group.title, group.note or None))
             for item in group.items:
-                control = fields.make(_var(item), lambda v, k=item.key: self._changed(k, v))
+                control = fields.make(_var(item), lambda v, k=item.key: self._changed(k, v),
+                                      list(item.choices) or None)
                 if item.kind == "color":
                     control.entry.set_placeholder_text(item.default or strings.RAMA_COLOR_THEME)
                     control.entry.set_width_chars(10)

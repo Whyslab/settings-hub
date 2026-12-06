@@ -1,9 +1,10 @@
 """«Рама» (Quickshell shell, ~/Projects/rama): all of her variables.
 
 What can be set is described by the shell itself, in settings-schema.json next
-to her QML (~/.local/share/rama/shell/): key, kind (bool, int, float, color),
-default, limits, title and hint, in groups. The page is built from it, so a new
-variable in the shell shows up here without a change in this program.
+to her QML (~/.local/share/rama/shell/): key, kind (bool, int, float, color,
+choice), default, limits, choices ([value, label] pairs), title and hint, in
+groups. The page is built from it, so a new variable in the shell shows up here
+without a change in this program.
 
 Values live in ~/.config/rama/settings.json, the file Theme.qml watches; a
 change shows at once, nothing is restarted. A key that is missing means the
@@ -34,7 +35,7 @@ from ..sysutil import write_atomic
 BACKEND = "rama"  # History backend name
 WORKER = "rama"
 
-KINDS = ("bool", "int", "float", "color")
+KINDS = ("bool", "int", "float", "color", "choice")
 # Old words of two switches: key -> (word key, its "off" value).
 WORDS = {"spring": ("motion", "calm"), "amber": ("colors", "one")}
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
@@ -51,6 +52,7 @@ class Item:
     hi: float | None = None
     step: float | None = None
     unit: str = ""
+    choices: tuple[tuple[str, str], ...] = ()  # (value, label) for kind "choice"
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,17 @@ def _item(raw: Any) -> Item | None:
         return None
     if kind == "color" and not isinstance(default, str):
         return None
+    choices: tuple[tuple[str, str], ...] = ()
+    if kind == "choice":
+        pairs = raw.get("choices")
+        if not isinstance(pairs, list):
+            return None
+        for pair in pairs:
+            if isinstance(pair, list) and len(pair) == 2 and all(isinstance(x, str) for x in pair) \
+                    and pair[0] not in (v for v, _ in choices):
+                choices += ((pair[0], pair[1]),)
+        if default not in (v for v, _ in choices):
+            return None
 
     def num(name: str) -> float | None:
         v = raw.get(name)
@@ -109,7 +122,7 @@ def _item(raw: Any) -> Item | None:
 
     return Item(key=key, kind=kind, default=default, title=str(raw.get("title") or key),
                 hint=str(raw.get("hint") or ""), lo=num("lo"), hi=num("hi"),
-                step=num("step"), unit=str(raw.get("unit") or ""))
+                step=num("step"), unit=str(raw.get("unit") or ""), choices=choices)
 
 
 def parse_schema(text: str) -> tuple[Group, ...]:
@@ -155,6 +168,8 @@ def value_of(raw: dict[str, Any], item: Item) -> Any:
         hi = item.hi if item.hi is not None else math.inf
         n = max(lo, min(hi, float(v)))
         return js_round(n) if item.kind == "int" else n
+    if item.kind == "choice":
+        return v if any(v == c for c, _ in item.choices) else item.default
     return v if isinstance(v, str) and COLOR.match(v) else item.default
 
 
@@ -230,6 +245,10 @@ class Backend:
             if item.hi is not None and value > item.hi:
                 raise ValueError(f"{item.title}: не больше {item.hi:g}")
             return js_round(value) if item.kind == "int" else round(float(value), 4)
+        if item.kind == "choice":
+            if not any(value == c for c, _ in item.choices):
+                raise ValueError(f"{item.title}: нет такого варианта")
+            return value
         text = str(value or "").strip()
         if text and not COLOR.match(text):
             raise ValueError(f"{item.title}: цвет пишется как #rrggbb")

@@ -50,6 +50,7 @@ SCALING = "theme.bar.scaling"
 CLOCK = "bar.clock.format"
 FONT = "theme.font.name"
 FONT_SIZE = "theme.font.size"
+SPACING = "theme.bar.buttons.spacing"  # margin left and right of every button
 LAYOUTS = "bar.layouts"
 
 LOCATIONS = ("top", "bottom")
@@ -59,6 +60,7 @@ ALL = "*"
 OPACITY_MIN, OPACITY_MAX = 0, 100
 SCALING_MIN, SCALING_MAX = 50, 200
 FONT_PX_MIN, FONT_PX_MAX = 6, 40
+SPACING_PX_MIN, SPACING_PX_MAX = 0, 30
 CLOCK_MAX = 60
 FONT_MAX = 120
 MODULES_MAX = 60  # in all three sections together
@@ -87,6 +89,7 @@ DEFAULTS: dict[str, Any] = {
     CLOCK: "%a %b %d  %I:%M:%S %p",
     FONT: "Ubuntu Nerd Font",
     FONT_SIZE: "1.2rem",
+    SPACING: "0.25em",
     LAYOUTS: DEFAULT_LAYOUTS,
 }
 KEYS = tuple(DEFAULTS)
@@ -171,6 +174,11 @@ def clean(key: str, value: Any) -> Any:
         if not isinstance(value, str) or not SIZE.fullmatch(value):
             raise ValueError(f"{key}: {value!r}")
         return value
+    if key == SPACING:
+        px = size_px(value) if isinstance(value, str) else None
+        if px is None or px > SPACING_PX_MAX * 2:
+            raise ValueError(f"{key}: {value!r}")
+        return value
     if key == LAYOUTS:
         return clean_layout(value)
     raise KeyError(key)
@@ -188,6 +196,12 @@ def size_px(value: str) -> float | None:
 
 def px_text(px: float) -> str:
     px = max(FONT_PX_MIN, min(FONT_PX_MAX, px))
+    return f"{px:g}px"
+
+
+def spacing_text(px: float) -> str:
+    """The button spacing as HyprPanel takes it ("6px"), within the page's limits."""
+    px = max(SPACING_PX_MIN, min(SPACING_PX_MAX, px))
     return f"{px:g}px"
 
 

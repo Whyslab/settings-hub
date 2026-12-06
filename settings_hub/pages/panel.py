@@ -80,6 +80,10 @@ class PanelPage(Page):
                 Var(pb.SCALING, "int", 100, lo=pb.SCALING_MIN, hi=pb.SCALING_MAX, step=5,
                     unit="%"),
                 strings.PANEL_SCALING, strings.PANEL_SCALING_HINT)
+        control(look, "spacing", pb.SPACING,
+                Var(pb.SPACING, "int", 4, lo=pb.SPACING_PX_MIN, hi=pb.SPACING_PX_MAX, step=1,
+                    unit=strings.PANEL_PX),
+                strings.PANEL_SPACING, strings.PANEL_SPACING_HINT)
 
         # ---- the clock
         clock = self.add_group(Group(strings.PANEL_CLOCK_GROUP))
@@ -175,6 +179,9 @@ class PanelPage(Page):
                 if key == pb.FONT_SIZE:
                     px = pb.size_px(values[key])
                     control.set(int(round(px)) if px is not None else 19)
+                elif key == pb.SPACING:
+                    px = pb.size_px(values[key])
+                    control.set(int(round(px)) if px is not None else 4)
                 else:
                     control.set(values[key])
             if pb.CLOCK not in pending and not self.clock_entry.has_focus():
@@ -311,7 +318,7 @@ class PanelPage(Page):
     def _changed(self, key: str, value: Any) -> None:
         if self._quiet:
             return
-        if key in (pb.OPACITY, pb.SCALING, pb.FONT_SIZE):  # numbers: once they rest
+        if key in (pb.OPACITY, pb.SCALING, pb.FONT_SIZE, pb.SPACING):  # numbers: once they rest
             if key in self._settle:
                 GLib.source_remove(self._settle[key])
             self._settle[key] = GLib.timeout_add(SETTLE_MS, self._rested, key, value)
@@ -322,6 +329,8 @@ class PanelPage(Page):
         self._settle.pop(key, None)
         if key == pb.FONT_SIZE:
             value = pb.px_text(float(value))
+        elif key == pb.SPACING:
+            value = pb.spacing_text(float(value))
         self.panel.set(key, value)
         return False
 

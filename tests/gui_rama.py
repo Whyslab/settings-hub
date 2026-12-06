@@ -93,6 +93,16 @@ out["after_reset"] = json.loads(backend.path.read_text())
 win.undo_last()
 spin(1.5)
 out["after_reset_undo"] = json.loads(backend.path.read_text())
+dropdown = page.controls["toastsSide"].dropdown
+model = dropdown.get_model()
+out["choice_labels"] = [model.get_string(i) for i in range(model.get_n_items())]
+dropdown.set_selected(2)
+spin(1.0)
+out["after_choice"] = json.loads(backend.path.read_text())
+shoot("rama-3")
+win.undo_last()
+spin(1.5)
+out["after_choice_undo"] = json.loads(backend.path.read_text())
 out["history"] = [[e.key for e in g.entries] for g in history.groups()]
 out["errors"] = errors
 out_path.write_text(json.dumps(out, ensure_ascii=False))

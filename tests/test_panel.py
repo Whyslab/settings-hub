@@ -92,6 +92,7 @@ def make(conf, workers=None):
     (pb.OPACITY, "50"), (pb.OPACITY, True), (pb.CLOCK, ""), (pb.CLOCK, "a\nb"),
     (pb.CLOCK, "x" * 61), (pb.FONT, 'Evil"; } * { color: red'), (pb.FONT, "A\\B"),
     (pb.FONT_SIZE, "10"), (pb.FONT_SIZE, "big"), (pb.FONT_SIZE, "10px; color:red"),
+    (pb.SPACING, "4"), (pb.SPACING, 4), (pb.SPACING, "4px; color:red"), (pb.SPACING, "500px"),
     (pb.LAYOUTS, []), (pb.LAYOUTS, {}), (pb.LAYOUTS, {"bad key!": {"left": []}}),
     (pb.LAYOUTS, {"*": {"left": ["$(rm -rf ~)"]}}), (pb.LAYOUTS, {"*": {"left": "clock"}}),
     (pb.LAYOUTS, {"*": {"left": ["clock"] * 61}}),
@@ -114,6 +115,9 @@ def test_size_px():
     assert pb.size_px("10px") == 10 and pb.size_px("1.2rem") == pytest.approx(19.2)
     assert pb.size_px("12pt") == 16 and pb.size_px("huge") is None
     assert pb.px_text(3) == "6px" and pb.px_text(13.0) == "13px"
+    assert pb.spacing_text(-2) == "0px" and pb.spacing_text(6.0) == "6px"
+    assert pb.spacing_text(99) == f"{pb.SPACING_PX_MAX}px"
+    assert pb.clean(pb.SPACING, "0.25em") == "0.25em" and pb.clean(pb.SPACING, "0px") == "0px"
 
 
 # ---- the file ----------------------------------------------------------------------
@@ -142,6 +146,20 @@ def test_write_keeps_other_keys_mode_and_unicode(conf):
     assert (conf.stat().st_mode & 0o777) == 0o600
     backend.set(pb.LOCATION, "top")  # the default: the key goes, HyprPanel's own applies
     assert "theme.bar.location" not in json.loads(conf.read_text())
+
+
+def test_spacing_is_written_read_and_back_to_default(conf):
+    backend = pb.Backend(Now(), runner=no_run, config=conf)
+    assert backend.values()[pb.SPACING] == "0.25em"
+    backend.set(pb.SPACING, pb.spacing_text(9))
+    assert json.loads(conf.read_text())[pb.SPACING] == "9px"
+    assert backend.read([pb.SPACING]) == {pb.SPACING: "9px"}
+    backend.set(pb.SPACING, "0.25em")  # undo to the default: the key goes
+    assert pb.SPACING not in json.loads(conf.read_text())
+    raw = json.loads(conf.read_text())
+    raw[pb.SPACING] = "1em; color: red"
+    conf.write_text(json.dumps(raw))
+    assert backend.values()[pb.SPACING] == "0.25em"  # unreadable: the default is shown
 
 
 def test_broken_file_is_never_overwritten(conf):
