@@ -335,6 +335,14 @@ button.suggested-action {
   border-color: transparent;
 }
 
+/* A disabled main button looks like any disabled button: dim text on the plain
+   button colour (the accent stayed bright and its label was unreadable). */
+button.suggested-action:disabled {
+  color: var(--sh-fg-dim);
+  background-color: var(--sh-button);
+  border-color: var(--sh-button-border);
+}
+
 button.flat {
   background-color: transparent;
   border-color: transparent;
