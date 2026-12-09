@@ -74,6 +74,8 @@ esac""", log)
     assert not (hypr / "settings-hub-autostart.lua").exists()
     r = json.loads(out.read_text())
     assert r["history_groups"] == 0
+    assert r["upd_summary_found"] is True
+    assert r["upd_summary_after_fail"] == "", r["upd_summary_after_fail"]
     # picking a scale, then a mode: tried live, then put back with no answer
     evals = [line for line in changed.splitlines() if line.startswith("hyprctl eval")]
     assert len(evals) == 4, changed

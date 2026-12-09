@@ -132,14 +132,15 @@ class Page:
                 opened = True
             parent = parent.get_parent()
         if opened:  # laid out on the next frame; focus and scroll then
-            GLib.idle_add(lambda: self._reveal_now(row) and False)
+            GLib.idle_add(self._reveal_now, row)
         else:
             self._reveal_now(row)
 
-    def _reveal_now(self, row: Row) -> None:
+    def _reveal_now(self, row: Row) -> bool:
         row.grab_focus()  # the viewport scrolls to the focused child
         row.highlight()
         GLib.idle_add(self._scroll_to, row)
+        return False  # once, when called from idle
 
     def _scroll_to(self, row: Gtk.Widget) -> bool:
         """Put the row near the top, with its group heading still visible."""

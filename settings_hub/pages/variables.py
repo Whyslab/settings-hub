@@ -31,10 +31,9 @@ def choice_labels(var: variables.Var, themes: list[str] | None = None) -> list[t
     return [(value, labels.get(value) or strings.CHOICE_LABELS.get(value, value))
             for value in var.choices]
 
-
-
 # Groups of rarely changed options, folded under their heading so the page is short.
-FOLDED = {"windows": ("layout", "tabs", "behavior")}
+FOLDED = {"windows": ("tabs", "behavior")}
+
 
 class VariablesPage(Page):
     # The reset row's texts; a page with other settings too says what it covers.

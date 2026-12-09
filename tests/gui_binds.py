@@ -122,6 +122,17 @@ page.search.set_text("")
 until(lambda: desks is not None and not desks.expanded)
 r["desks_folded_again"] = desks is not None and not desks.expanded
 
+# Opened by hand, it stays open when the list is rebuilt (after every rebind).
+desks.set_expanded(True, animate=False)
+page.controller.refresh()
+until(lambda: desks not in page._groups)
+again = next((g for g in page._groups if g.heading.get_label() == strings.BN_GROUPS["workspaces"]),
+             None)
+r["desks_open_after_rebuild"] = again is not None and again.expanded
+if again is not None:
+    again.set_expanded(False, animate=False)
+alt = page.bind_rows["ALT, Tab"]  # the rebuild made new rows
+
 # ---- rebind ALT+Tab by capturing Super+Shift+K --------------------------------
 captured: list = []
 original = page.controller.rebind

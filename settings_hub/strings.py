@@ -2600,14 +2600,15 @@ PAGES["rama"] = {
     },
 }
 RAMA_EDIT = PAGES["rama"]["rows"]["edit"][0]
-RAMA_EDIT_HINT = "Тащи виджеты мышью, крестик убирает, вверху — вернуть убранные. SUPER+SHIFT+D."
+RAMA_EDIT_HINT = ("Виджеты перетаскиваются мышью, крестик убирает, вверху — вернуть убранные. "
+                  "SUPER+SHIFT+D.")
 RAMA_EDIT_BUTTON = "Расставить"
 RAMA_COLOR_THEME = "от темы"
 RAMA_RESET = PAGES["rama"]["rows"]["reset"][0]
 RAMA_RESET_HINT = "Все настройки «Рамы» — к исходным. Ctrl+Z вернёт ваши."
 RAMA_RESET_BUTTON = "Сбросить"
 RAMA_RESET_DONE = "Всё как было — Ctrl+Z вернёт"
-RAMA_NO_SCHEMA = "«Рама» не описала свои настройки (нет settings-schema.json) — обнови её."
+RAMA_NO_SCHEMA = "«Рама» не описала свои настройки (нет settings-schema.json) — обновите её."
 RAMA_EDIT_STARTED = "Правка виджетов переключена: тащи их мышью, «Готово» — вверху экрана"
 RAMA_MISSING = "«Рама» не установлена — здесь нечего настраивать."
 RAMA_BROKEN = "Файл {path} не читается — исправь его или удали, тогда настройки заработают."

@@ -183,6 +183,9 @@ class BindsPage(Page):
             self._pending_rows = (rows, editable)  # rebuilt when the capture ends
             return
         self._editable = editable
+        # a rebuild (after every rebind, or a Hyprland reload) keeps open what was open
+        was_open = {g.heading.get_label(): g.expanded for g in self._groups
+                    if g not in self._opened_by_search}
         for group in self._groups:
             self.list_box.remove(group)
         self._groups, self.bind_rows = [], {}
@@ -193,6 +196,8 @@ class BindsPage(Page):
             if model.group_title != title:
                 title = model.group_title
                 current = Group(title, collapsed=title in FOLDED)
+                if was_open.get(title):
+                    current.set_expanded(True, animate=False)
                 self._groups.append(current)
                 self.list_box.append(current)
             row = BindRow(model, self)

@@ -47,6 +47,7 @@ class NetworkPage(Page):
         self._joining_hidden = False
         self._deferred: net.Network | None = None  # a redraw held while a form is open
         self._last_info: net.Network | None = None  # what the visible networks show
+        self._bt_state: bz.State | None = None  # BlueZ's latest, for the heading
         self._join_errors: dict[str, str] = {}  # ssid ("" = hidden) -> why it failed
         self._reopen: str | None = None  # popover to show again after a failure
         self.hidden_menu = Gtk.MenuButton(label=strings.NET_HIDDEN_BUTTON,
@@ -229,6 +230,8 @@ class NetworkPage(Page):
 
     def show_bluetooth(self, state: bz.State, busy: set[str], searching: bool) -> None:
         """Paired devices under the switch; new ones (while searching) in their group."""
+        self._bt_state = state
+        self._summarize(self._last_info)
         on = state.powered
         for row in self._bt_rows:
             self.bt_group.list.remove(row)
@@ -402,18 +405,30 @@ class NetworkPage(Page):
         if self._last_info is not None and not self._form_open():
             self._show_visible(self._last_info)  # also reopens the form (_reopen)
 
-    def _summarize(self, info: net.Network) -> None:
+    def _summarize(self, info: net.Network | None) -> None:
+        """Wi-Fi from nmcli; Bluetooth from BlueZ once it answered (it sees a device
+        connect on this page at once), else from the network probe. What is not
+        known is left out rather than guessed."""
+        if info is None:
+            return
+        parts = []
         current = next((w for w in info.wifi if w.in_use), None)
         if current is not None:
-            wifi = strings.HOME_WIFI_ON.format(ssid=current.ssid)
+            parts.append(strings.HOME_WIFI_ON.format(ssid=current.ssid))
+        elif info.wifi_on is not None:
+            parts.append(strings.HOME_WIFI_NONE if info.wifi_on else strings.HOME_WIFI_OFF)
+        bt_state = self._bt_state
+        if bt_state is not None and bt_state.adapter:
+            powered = bt_state.powered
+            connected = [d.name for d in bt_state.paired if d.connected]
         else:
-            wifi = strings.HOME_WIFI_OFF if info.wifi_on is False else strings.HOME_WIFI_NONE
-        connected = [d.name for d in info.bluetooth if d.connected]
-        if info.bluetooth_on and connected:
-            bt = strings.HOME_BT_DEVICES.format(names=", ".join(connected))
-        else:
-            bt = strings.HOME_BT_ON if info.bluetooth_on else strings.HOME_BT_OFF
-        self.set_summary(f"{wifi}, {bt}")
+            powered = info.bluetooth_on
+            connected = [d.name for d in info.bluetooth if d.connected]
+        if powered and connected:
+            parts.append(strings.HOME_BT_DEVICES.format(names=", ".join(connected)))
+        elif powered is not None:
+            parts.append(strings.HOME_BT_ON if powered else strings.HOME_BT_OFF)
+        self.set_summary(", ".join(parts))
 
     def refresh_later(self, seconds: int) -> None:
         def again() -> bool:

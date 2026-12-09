@@ -93,6 +93,17 @@ spin(1.0)  # pactl (a stub) answers; the heading says what plays now
 r["sound_summary"] = (win._page("sound").hero_summary.get_label()
                       if win._page("sound").hero_summary.get_visible() else "")
 
+# Headphones connected on the network page show in its heading at once; an unknown
+# Wi-Fi state (no nmcli) is left out rather than called "not connected".
+from settings_hub.backends import bluez, network  # noqa: E402
+
+npage = win._page("network")
+npage.show_network(network.Network(wifi_on=None, bluetooth_on=True))
+r["net_summary_before"] = npage.hero_summary.get_label()
+npage.show_bluetooth(bluez.State("hci0", True, False, (
+    bluez.Device("/d/1", "AA:BB", "G435", "audio-headphones", True, True),)), set(), False)
+r["net_summary_bt"] = npage.hero_summary.get_label()
+
 # A search result inside a folded group: the group opens and the row gets the focus.
 wpage = win._page("windows")
 folded = wpage.rows["group:auto_group"].get_ancestor(Group)

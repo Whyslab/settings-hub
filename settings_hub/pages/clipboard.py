@@ -101,9 +101,8 @@ class ClipboardPage(Page):
         finally:
             self._quiet = False
         count = len(info.items)
-        if info.installed:
-            self.set_summary((strings.SUM_CLIP if on else strings.SUM_CLIP_PAUSED).format(
-                count=count))
+        self.set_summary((strings.SUM_CLIP if on else strings.SUM_CLIP_PAUSED).format(
+            count=count) if info.installed else "")
         self.wipe_row.subtitle_label.set_label(strings.CLIP_WIPE_HINT.format(count=count))
         self.wipe_row.subtitle_label.set_visible(True)
         self.wipe_button.set_sensitive(info.installed and count > 0)

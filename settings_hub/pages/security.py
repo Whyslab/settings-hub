@@ -105,6 +105,7 @@ class SecurityPage(Page):
 
     def _show(self, info: sec.Info | None, error: BaseException | None) -> None:
         if error is not None or info is None:
+            self.set_summary("")
             self.ctx.status(strings.SEC_READ_FAILED.format(error=error))
             return
         self.info = info

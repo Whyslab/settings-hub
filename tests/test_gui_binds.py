@@ -47,6 +47,7 @@ def test_binds_page(tmp_path, monkeypatch, xvfb):  # noqa: F811
     assert r["groups"][-1] == strings.BN_GROUPS["live"]
     assert r["desks_folded"] is True
     assert r["desks_opened_by_search"] is True and r["desks_folded_again"] is True
+    assert r["desks_open_after_rebuild"] is True
     assert {"list", "add"} <= set(r["search_rows"])
     assert r["alt_keys"] == "Alt + Tab"
     assert r["alt_menu"] == ["disable", "disable.0", "disable.1", "rebind"]
