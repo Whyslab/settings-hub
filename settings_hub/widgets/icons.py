@@ -125,6 +125,80 @@ class Icon(Gtk.DrawingArea):
         handle.render_document(cr, rect)
 
 
+# The backgrounds a page icon sits on (base.css: --sh-sidebar, --sh-card), light and dark.
+LIGHT_BACKGROUNDS = ("#e7e7ea", "#ffffff")
+DARK_BACKGROUNDS = ("#1b1c21", "#212329")
+MIN_CONTRAST = 3.0  # WCAG for graphics
+
+
+def _luminance(rgb: tuple[float, float, float]) -> float:
+    def channel(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def _rgb(color: str) -> tuple[float, float, float]:
+    return tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+@lru_cache(maxsize=128)
+def readable(color: str, dark: bool) -> str:
+    """The page colour, darkened (light look) or lightened (dark look) just
+    enough to stand out at 3:1 on every background it is drawn on: a pale
+    yellow on the light sidebar, a graphite on the dark one."""
+    base = _rgb(color)
+    backs = [_rgb(c) for c in (DARK_BACKGROUNDS if dark else LIGHT_BACKGROUNDS)]
+    target = 1.0 if dark else 0.0
+    rgb = base
+    for step in range(21):
+        t = step / 20
+        rgb = tuple(c + (target - c) * t for c in base)
+        if all(contrast(rgb, back) >= MIN_CONTRAST for back in backs):
+            break
+    return "#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in rgb))
+
+
+class PageIcon(Icon):
+    """A page's line icon in the page's own colour: its identity in the
+    sidebar, the page heading and the home tiles. The colour is made readable
+    for the light or the dark look, told by the widget's text colour."""
+
+    def __init__(self, name: str, color: str, size: int = 22) -> None:
+        super().__init__(name, size)
+        self.color = color
+        self.remove_css_class("sh-glyph")
+        self.add_css_class("sh-page-icon")
+
+    def _draw(self, _area, cr, width: int, height: int) -> None:
+        fg = self.get_color()
+        dark = _luminance((fg.red, fg.green, fg.blue)) > 0.5  # light text: the dark look
+        handle = _handle(self.name, readable(self.color, dark), "1.000")
+        if handle is None:
+            return
+        rect = Rsvg.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = 0, 0, width, height
+        handle.render_document(cr, rect)
+
+
+def page_icon(name: str, size: int = 22) -> Gtk.Widget:
+    """A page's coloured icon; without librsvg its coloured square from style/icons."""
+    page = registry.get(name)
+    if page is None:
+        return icon(name, size)
+    if Rsvg is not None and name in SHAPES:
+        return PageIcon(name, page.color, size)
+    image = Gtk.Image.new_from_file(str(page.icon_path))
+    image.set_pixel_size(size)
+    image.add_css_class("sh-icon")
+    return image
+
+
 def icon(name: str, size: int = 18) -> Gtk.Widget:
     """A line icon; without librsvg the page's coloured square (or nothing)."""
     if Rsvg is not None and name in SHAPES:

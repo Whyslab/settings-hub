@@ -123,6 +123,7 @@ class UpdatesPage(Page):
             self._checking = False
             self.check_button.set_sensitive(True)
         if error is not None or info is None:
+            self.set_summary("")  # no stale "waiting: N" over a failed check
             if checked:
                 self.pending_row.subtitle_label.set_label(strings.UPD_FAILED.format(error=error))
             else:
@@ -135,6 +136,7 @@ class UpdatesPage(Page):
                 self._show_packages(info.packages)
             else:
                 self._packages = None
+                self.set_summary("")
                 self.list_group.set_visible(False)
                 self.pending_row.subtitle_label.set_label(
                     strings.UPD_FAILED.format(error=info.error) if info.error
@@ -143,6 +145,8 @@ class UpdatesPage(Page):
 
     def _show_packages(self, packages: list[upd.Package]) -> None:
         sub = self.pending_row.subtitle_label
+        self.set_summary(strings.SUM_UPDATES.format(count=len(packages)) if packages
+                         else strings.UPD_NONE, "sh-warning" if packages else "")
         if not packages:
             sub.set_label(strings.UPD_NONE)
             self.pending_row.title_label.remove_css_class("sh-warning")

@@ -7,6 +7,7 @@ finds the same as the Russian word for "sleep" typed with the Russian layout.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from . import registry, strings
@@ -47,14 +48,22 @@ class _Entry:
     title: str  # normalised label of the page or row
     keywords: tuple[str, ...]  # normalised
     order: int
+    about: tuple[str, ...] = ()  # words of the line under a page's title, normalised
+
+
+ABOUT_MIN_WORD = 4  # "как", "что", "и" in a page's description match nothing
 
 
 def _build_index() -> list[_Entry]:
     entries = []
     for order, page in enumerate(registry.PAGES):
+        # The line under the page's title counts too ("курсор" finds Appearance),
+        # its real words only, and below a row's own label (see _score).
+        words = re.findall(r"[\w-]+", strings.PAGE_ABOUT.get(page.id, ""))
+        about = tuple(normalize(w) for w in words if len(w) >= ABOUT_MIN_WORD)
         entries.append(_Entry(
             page.id, None, normalize(registry.title(page.id)),
-            tuple(normalize(k) for k in registry.keywords(page.id)), order,
+            tuple(normalize(k) for k in registry.keywords(page.id)), order, about,
         ))
         for row_id, (label, words) in registry.rows(page.id).items():
             entries.append(_Entry(
@@ -81,6 +90,8 @@ def _score(entry: _Entry, query: str) -> int:
             total += 80 if page else 70
         elif any(w.startswith(word) for w in keyword_words):
             total += 60
+        elif len(word) >= ABOUT_MIN_WORD - 1 and any(w.startswith(word) for w in entry.about):
+            total += 30  # with the page bonus still below a row that starts with the word
         elif word in haystack:
             total += 40
         else:

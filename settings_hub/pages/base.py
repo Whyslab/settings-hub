@@ -12,8 +12,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import GLib, Graphene, Gtk  # noqa: E402
 
-from .. import strings  # noqa: E402
+from .. import registry, strings  # noqa: E402
 from ..history import History  # noqa: E402
+from ..widgets.clamp import Clamp  # noqa: E402
+from ..widgets.icons import page_icon  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from ..workers import Workers  # noqa: E402
 
@@ -43,10 +45,39 @@ class Page:
         self._box.add_css_class("sh-page")
         self.widget = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
         self.widget.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        clamp = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        clamp.append(self._box)
-        self.widget.set_child(clamp)
+        self._box.append(self._hero())
+        self.widget.set_child(Clamp(self._box))
         self.build()
+
+    def _hero(self) -> Gtk.Widget:
+        """The page's heading: its coloured icon, title and what it is for.
+        It scrolls with the page, so the rows get the whole height."""
+        hero = Gtk.Box(spacing=16)
+        hero.add_css_class("sh-hero")
+        hero.append(page_icon(self.page_id, 44))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
+                        valign=Gtk.Align.CENTER, hexpand=True)
+        self.hero_title = Gtk.Label(label=registry.title(self.page_id), xalign=0, wrap=True)
+        self.hero_title.add_css_class("sh-hero-title")
+        texts.append(self.hero_title)
+        about = strings.PAGE_ABOUT.get(self.page_id, "")
+        self.hero_about = Gtk.Label(label=about, xalign=0, wrap=True, visible=bool(about))
+        self.hero_about.add_css_class("sh-hero-about")
+        texts.append(self.hero_about)
+        self.hero_summary = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self.hero_summary.add_css_class("sh-hero-summary")
+        texts.append(self.hero_summary)
+        hero.append(texts)
+        return hero
+
+    def set_summary(self, text: str, level: str = "") -> None:
+        """What is the case right now, under the page's title ("Наушники G435, 25 %").
+        level: "" or "sh-warning" for something to look at."""
+        self.hero_summary.set_label(text)
+        self.hero_summary.set_visible(bool(text))
+        self.hero_summary.remove_css_class("sh-warning")
+        if level:
+            self.hero_summary.add_css_class(level)
 
     # ---- for subclasses ------------------------------------------------
 
@@ -93,9 +124,23 @@ class Page:
         row = self.rows.get(row_id)
         if row is None:
             return
+        opened = False
+        parent = row.get_parent()
+        while parent is not None:  # a folded group shows the row first
+            if isinstance(parent, Group) and not parent.expanded:
+                parent.set_expanded(True, animate=False)
+                opened = True
+            parent = parent.get_parent()
+        if opened:  # laid out on the next frame; focus and scroll then
+            GLib.idle_add(self._reveal_now, row)
+        else:
+            self._reveal_now(row)
+
+    def _reveal_now(self, row: Row) -> bool:
         row.grab_focus()  # the viewport scrolls to the focused child
         row.highlight()
         GLib.idle_add(self._scroll_to, row)
+        return False  # once, when called from idle
 
     def _scroll_to(self, row: Gtk.Widget) -> bool:
         """Put the row near the top, with its group heading still visible."""

@@ -19,6 +19,7 @@
 #   --row      then scroll the page to this row (the window's "page#row" open)
 #   SHOT_FONT  (environment) the interface font, e.g. "Adwaita Sans 16.5"
 #   SHOT_SETTINGS  (environment) a settings.json for the window (home tiles, pins)
+#   SHOT_SIZE  (environment) the screen, WxH (default 1040x660, the window's default)
 #
 # Wallpaper: the pictures of tests/fixtures/wallpapers in $HOME/.config/hypr/wallpapers,
 # a stub wallpaper.sh that only logs, thumbnails made by magick into $HOME/.cache
@@ -311,7 +312,7 @@ display=99
 while [ -e "/tmp/.X$display-lock" ] || [ -e "/tmp/.X11-unix/X$display" ]; do
     display=$((display + 1))
 done
-Xvfb ":$display" -screen 0 920x640x24 -nolisten tcp >"$tmp/xvfb.log" 2>&1 &
+Xvfb ":$display" -screen 0 "${SHOT_SIZE:-1040x660}x24" -nolisten tcp >"$tmp/xvfb.log" 2>&1 &
 xvfb_pid=$!
 trap 'kill "$xvfb_pid" 2>/dev/null; wait "$xvfb_pid" 2>/dev/null; echo "$tmp"' EXIT
 i=0

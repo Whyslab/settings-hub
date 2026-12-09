@@ -22,6 +22,9 @@ from ..widgets.keycapture import Captured, KeyCapture  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from .base import Page  # noqa: E402
 
+# Bind groups folded under their heading: twenty "go to desk N" rows.
+FOLDED = (strings.BN_GROUPS["workspaces"],)
+
 
 class BindRow(Row):
     def __init__(self, model: ctl.RowModel, page: BindsPage) -> None:
@@ -103,6 +106,7 @@ class BindsPage(Page):
         self.capture_inhibit = True  # False: tests emulate a compositor that refuses
         self.bind_rows: dict[str, BindRow] = {}
         self._groups: list[Group] = []
+        self._opened_by_search: set[Group] = set()
         self._pending_rows: tuple[list[ctl.RowModel], bool] | None = None
         self._editable = False
 
@@ -179,15 +183,21 @@ class BindsPage(Page):
             self._pending_rows = (rows, editable)  # rebuilt when the capture ends
             return
         self._editable = editable
+        # a rebuild (after every rebind, or a Hyprland reload) keeps open what was open
+        was_open = {g.heading.get_label(): g.expanded for g in self._groups
+                    if g not in self._opened_by_search}
         for group in self._groups:
             self.list_box.remove(group)
         self._groups, self.bind_rows = [], {}
+        self._opened_by_search.clear()
         current: Group | None = None
         title = None
         for model in rows:
             if model.group_title != title:
                 title = model.group_title
-                current = Group(title)
+                current = Group(title, collapsed=title in FOLDED)
+                if was_open.get(title):
+                    current.set_expanded(True, animate=False)
                 self._groups.append(current)
                 self.list_box.append(current)
             row = BindRow(model, self)
@@ -224,6 +234,15 @@ class BindsPage(Page):
     def _filter(self) -> None:
         query = self.search.get_text()
         any_shown = False
+        for group in self._groups:
+            # a search shows matches in folded groups too, and folds them back after
+            if query and not group.expanded:
+                group.set_expanded(True, animate=False)
+                self._opened_by_search.add(group)
+            elif not query and group in self._opened_by_search:
+                group.set_expanded(False, animate=False)
+        if not query:
+            self._opened_by_search.clear()
         for group in self._groups:
             shown = False
             row = group.list.get_first_child()

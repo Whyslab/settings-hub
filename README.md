@@ -103,8 +103,10 @@ The framework:
 
 - the resident application, the window: a home screen of tiles (screen and
   sleep, sound, network, power, modes and themes shown and changed in place,
-  a button for every other page), then a sidebar with search and line icons
-  next to rounded groups of rows; light and dark looks, keyboard control;
+  a button for every other page), then a sidebar with search and each page's
+  coloured icon, and pages that open with their icon, title and one line of what
+  they are for above rounded groups of rows (a centred column in a wide window);
+  light and dark looks, keyboard control;
 - search over pages (case-insensitive, `yo`/`ye`, wrong keyboard layout);
 - the change history with multi-step undo and redo (one user action = one group
   of items);

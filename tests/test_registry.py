@@ -20,10 +20,8 @@ def test_ids_unique_and_well_formed():
                    "lockscreen",
                    "binds", "game-binds", "input",
                    "notifications", "clipboard", "screenshots", "autostart", "default-apps",
-                   "updates", "backups", "security", "datetime",
-                   "general",
-                   "system",
-                   "history"]
+                   "updates", "backups", "security", "datetime", "system",
+                   "general", "history"]
 
 
 def test_groups_are_runs_in_group_order():
@@ -120,3 +118,11 @@ def test_every_history_backend_has_a_name_for_people():
             if isinstance(value, str):
                 names.add(value)
     assert names - set(strings.BACKENDS) == set()
+
+
+def test_every_page_says_what_it_is_for():
+    """The line under each page's title: one per page, short enough for one line."""
+    assert set(strings.PAGE_ABOUT) == {p.id for p in registry.PAGES}
+    for page_id, text in strings.PAGE_ABOUT.items():
+        assert text and len(text) <= 80, page_id
+        assert not text.endswith("."), page_id

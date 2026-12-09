@@ -94,6 +94,11 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
                                   "sidebar": True, "title": True}
     assert r["page"] == {"current": "sound", "child": "sound", "sidebar": True, "title": True}
     assert r["page_selected"] == "sound"
+    assert r["sound_summary"], "the sound page's heading says nothing about what plays"
+    assert r["net_summary_before"] == "Bluetooth включён", r["net_summary_before"]
+    assert r["net_summary_bt"] == "Bluetooth: G435", r["net_summary_bt"]
+    assert r["folded_at_first"] is True
+    assert r["folded_opened"] is True and r["folded_row_focused"] is True
     assert r["back"] == tiles
     assert r["unknown"] == tiles
     assert r["last_page"] == "power"

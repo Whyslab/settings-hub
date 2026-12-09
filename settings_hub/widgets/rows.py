@@ -2,6 +2,7 @@
 
     group = Group(title)            # a dim heading above a rounded box
     row = group.add(Row(label, subtitle, suffix=widget, row_id="undo"))
+    group = Group(title, collapsed=True)  # rarely needed: the heading opens it
 
 A row's inner box carries the separator, so separators are inset from the
 left like on macOS; the last row has none.
@@ -13,6 +14,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk  # noqa: E402
+
+from .icons import icon  # noqa: E402
 
 HIGHLIGHT_MS = 1500
 _highlight_ms = HIGHLIGHT_MS
@@ -76,25 +79,74 @@ class Row(Gtk.ListBoxRow):
 
 
 class Group(Gtk.Box):
-    def __init__(self, title: str | None = None, note: str | None = None) -> None:
+    def __init__(self, title: str | None = None, note: str | None = None,
+                 collapsed: bool = False) -> None:
+        """collapsed: a group of rarely needed rows starts folded under its
+        heading, which opens and closes it (a long page gets short)."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.heading: Gtk.Label | None = None
+        self.revealer: Gtk.Revealer | None = None
+        self.toggle: Gtk.Button | None = None
         if not title:
             self.add_css_class("sh-untitled")
         if title:
             self.heading = Gtk.Label(label=title, xalign=0)
             self.heading.add_css_class("sh-group-title")
-            self.append(self.heading)
+            if collapsed:
+                self.toggle = Gtk.Button(halign=Gtk.Align.START)
+                self.toggle.add_css_class("sh-group-toggle")
+                inner = Gtk.Box(spacing=6)
+                inner.append(self.heading)
+                self.chevron = icon("chevron", 14)
+                self.chevron.add_css_class("sh-chevron")
+                inner.append(self.chevron)
+                self.toggle.set_child(inner)
+                self.toggle.connect("clicked", lambda *_: self.set_expanded(not self.expanded))
+                self.append(self.toggle)
+            else:
+                self.append(self.heading)
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.list.add_css_class("sh-group")
         self.list.set_overflow(Gtk.Overflow.HIDDEN)
         self.list.connect("row-activated", self._on_activated)
-        self.append(self.list)
+        body = self
+        if self.toggle is not None:
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self.revealer = Gtk.Revealer(child=body, reveal_child=False,
+                                         transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+            self.append(self.revealer)
+        body.append(self.list)
         if note:
             label = Gtk.Label(label=note, xalign=0, wrap=True)
             label.add_css_class("sh-group-note")
-            self.append(label)
+            body.append(label)
         self._handlers: dict[Row, callable] = {}
+        self._sync_toggle()
+
+    @property
+    def expanded(self) -> bool:
+        return self.revealer is None or self.revealer.get_reveal_child()
+
+    def set_expanded(self, on: bool, animate: bool = True) -> None:
+        if self.revealer is None:
+            return
+        duration = self.revealer.get_transition_duration()
+        if not animate:
+            self.revealer.set_transition_duration(0)
+        self.revealer.set_reveal_child(on)
+        if not animate:
+            self.revealer.set_transition_duration(duration)
+        self._sync_toggle()
+
+    def _sync_toggle(self) -> None:
+        if self.toggle is None:
+            return
+        on = self.revealer.get_reveal_child()
+        if on:
+            self.toggle.add_css_class("sh-open")
+        else:
+            self.toggle.remove_css_class("sh-open")
+        self.toggle.update_state([Gtk.AccessibleState.EXPANDED], [on])
 
     def add(self, row: Row, on_activate=None) -> Row:
         self.list.append(row)

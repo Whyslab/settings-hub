@@ -111,6 +111,28 @@ r["search_visible"] = [i for i, row in page.bind_rows.items() if row.get_visible
 page.search.set_text("")
 until(lambda: page.bind_rows["SUPER, Q"].get_visible())
 
+# The desks' group is folded; a search opens it, clearing the search folds it back.
+desks = next((g for g in page._groups if g.heading.get_label() == strings.BN_GROUPS["workspaces"]),
+             None)
+r["desks_folded"] = desks is not None and not desks.expanded
+page.search.set_text("workspace")
+until(lambda: desks is not None and desks.expanded)
+r["desks_opened_by_search"] = desks is not None and desks.expanded
+page.search.set_text("")
+until(lambda: desks is not None and not desks.expanded)
+r["desks_folded_again"] = desks is not None and not desks.expanded
+
+# Opened by hand, it stays open when the list is rebuilt (after every rebind).
+desks.set_expanded(True, animate=False)
+page.controller.refresh()
+until(lambda: desks not in page._groups)
+again = next((g for g in page._groups if g.heading.get_label() == strings.BN_GROUPS["workspaces"]),
+             None)
+r["desks_open_after_rebuild"] = again is not None and again.expanded
+if again is not None:
+    again.set_expanded(False, animate=False)
+alt = page.bind_rows["ALT, Tab"]  # the rebuild made new rows
+
 # ---- rebind ALT+Tab by capturing Super+Shift+K --------------------------------
 captured: list = []
 original = page.controller.rebind

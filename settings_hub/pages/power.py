@@ -130,6 +130,12 @@ class PowerPage(Page):
     # ---- the controller's view -----------------------------------------
 
     def show_power(self, info: pw.Power) -> None:
+        if info.charge is None:
+            self.set_summary(strings.POWER_NO_BATTERY)
+        else:
+            state = strings.POWER_STATES.get(info.status, info.status or "")
+            self.set_summary(strings.SUM_POWER.format(percent=info.charge, state=state.lower())
+                             if state else strings.POWER_PERCENT.format(percent=info.charge))
         self._quiet = True
         try:
             if info.charge is None:

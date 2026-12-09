@@ -95,12 +95,14 @@ class BackupsPage(Page):
 
     def _show(self, info: bk.Info | None, error: BaseException | None) -> None:
         if error is not None or info is None:
+            self.set_summary("")
             self._stop_poll()
             self.ctx.status(strings.BK_READ_FAILED.format(error=error))
             return
         state = self.rows["state"]
         details = ("last", "size", "count", "next", "checked", "drilled")
         if not info.configured:
+            self.set_summary(strings.BK_NOT_SET)
             state.title_label.set_label(strings.BK_NOT_SET)
             self._subtitle(state, strings.BK_NOT_SET_HINT)
             for key in details:
@@ -119,6 +121,7 @@ class BackupsPage(Page):
         expecting = self._expect_kind if time.monotonic() < self._expect_until else ""
         waiting = bool(info.running) or bool(expecting)
         title, hint, level = self.verdict(info, expecting)
+        self.set_summary(title, level)
         state.title_label.set_label(title)
         self._subtitle(state, hint)
         if level:

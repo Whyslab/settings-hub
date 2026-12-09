@@ -91,7 +91,7 @@ window, tooltip, popover {
 window {
   color: var(--sh-fg);
   background-color: var(--sh-bg);
-  font-size: 0.92rem; /* 13.5px at 11 pt */
+  font-size: 1rem; /* 14.7px at 11 pt */
 }
 
 selection,
@@ -134,9 +134,9 @@ list.sh-nav {
 
 list.sh-nav > row {
   border-radius: 10px;
-  padding: 5px 10px;
+  padding: 5px 10px 5px 8px;
   margin: 1px 0;
-  min-height: 26px;
+  min-height: 30px;
   outline-offset: -2px;
 }
 
@@ -145,27 +145,26 @@ list.sh-nav > row .sh-glyph {
 }
 
 list.sh-nav > row:selected .sh-glyph {
-  color: var(--sh-accent-fg);
+  color: var(--sh-accent);
 }
 
 list.sh-nav > row:hover {
   background-color: var(--sh-hover);
 }
 
+/* A soft tint of the accent, not a solid blue bar: the coloured page icons
+   (blue ones too) stay visible on it. */
 list.sh-nav > row:selected {
-  background-color: var(--sh-accent);
-  color: var(--sh-accent-fg);
-}
-
-list.sh-nav > row:selected .sh-subtitle {
-  color: var(--sh-accent-fg);
+  background-color: var(--sh-highlight);
+  color: var(--sh-fg);
+  font-weight: 600;
 }
 
 .sh-nav-header {
   color: var(--sh-fg-dim);
-  font-size: 0.784rem; /* 11.5px at 11 pt */
+  font-size: 0.82rem; /* 12px at 11 pt */
   font-weight: 600;
-  margin: 14px 10px 4px 10px;
+  margin: 18px 10px 6px 10px;
 }
 
 .sh-icon {
@@ -174,10 +173,6 @@ list.sh-nav > row:selected .sh-subtitle {
   border-radius: 5px;
 }
 
-/* A blue icon would vanish into the blue selection without a ring. */
-list.sh-nav > row:selected .sh-icon {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
-}
 
 /* ---- content -------------------------------------------------------- */
 
@@ -185,22 +180,68 @@ list.sh-nav > row:selected .sh-icon {
   background-color: var(--sh-bg);
 }
 
-.sh-title {
-  font-size: 1.636rem; /* 24px at 11 pt */
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  margin: 20px 28px 6px 28px;
+.sh-page {
+  padding: 26px 32px 40px 32px;
 }
 
-.sh-page {
-  padding: 8px 28px 28px 28px;
+/* The page's heading: coloured icon, title, one line of what it is for. */
+.sh-hero {
+  margin: 0 4px 6px 4px;
+}
+
+.sh-hero-title {
+  font-size: 1.75rem; /* 25.7px at 11 pt */
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.sh-hero-about {
+  color: var(--sh-fg-dim);
+  font-size: 0.95rem; /* 14px at 11 pt */
+}
+
+/* What is the case right now: the line a glance at the page is for. */
+.sh-hero-summary {
+  font-size: 0.95rem; /* 14px at 11 pt */
+  font-weight: 600;
+  margin-top: 4px;
 }
 
 .sh-group-title {
-  color: var(--sh-fg-dim);
-  font-size: 0.852rem; /* 12.5px at 11 pt */
+  color: var(--sh-fg);
+  font-size: 0.95rem; /* 14px at 11 pt */
   font-weight: 600;
-  margin: 16px 12px 7px 12px;
+  margin: 26px 14px 8px 14px;
+}
+
+/* A folded group's heading: the title itself is the button, with a chevron
+   that turns down when the group is open. */
+button.sh-group-toggle {
+  background-color: transparent;
+  border-color: transparent;
+  padding: 0;
+  min-height: 0;
+  border-radius: 8px;
+}
+
+button.sh-group-toggle:hover .sh-group-title {
+  color: var(--sh-accent);
+}
+
+button.sh-group-toggle .sh-chevron {
+  color: var(--sh-fg-dim);
+  margin: 26px 0 8px 0; /* level with the title's own margins */
+  transition: transform 200ms ease-out;
+}
+
+button.sh-group-toggle.sh-open .sh-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.sh-group-toggle .sh-chevron {
+    transition: none;
+  }
 }
 
 /* a search field between a group's heading and its rounded box */
@@ -210,8 +251,8 @@ list.sh-nav > row:selected .sh-icon {
 
 .sh-group-note {
   color: var(--sh-fg-dim);
-  font-size: 0.784rem; /* 11.5px at 11 pt */
-  margin: 6px 10px 0 10px;
+  font-size: 0.86rem; /* 12.6px at 11 pt */
+  margin: 8px 14px 0 14px;
 }
 
 list.sh-group {
@@ -221,7 +262,7 @@ list.sh-group {
 }
 
 list.sh-group > row {
-  padding: 0 0 0 16px;
+  padding: 0 0 0 18px;
   border-radius: 0;
   outline-offset: -3px;
   transition: background-color 300ms ease-out;
@@ -240,8 +281,8 @@ list.sh-group > row.sh-highlight {
 }
 
 .sh-row-inner {
-  padding: 11px 16px 11px 0;
-  min-height: 26px;
+  padding: 14px 18px 14px 0;
+  min-height: 28px;
   border-bottom: 1px solid var(--sh-sep);
 }
 
@@ -251,13 +292,13 @@ list.sh-group > row:last-child .sh-row-inner {
 
 .sh-subtitle {
   color: var(--sh-fg-dim);
-  font-size: 0.784rem; /* 11.5px at 11 pt */
+  font-size: 0.86rem; /* 12.6px at 11 pt */
 }
 
 .sh-status {
   color: var(--sh-fg-dim);
   font-size: 0.818rem; /* 12px at 11 pt */
-  margin: 0 28px 12px 28px;
+  margin: 0 32px 12px 32px;
 }
 
 /* ---- controls ------------------------------------------------------- */
@@ -825,17 +866,6 @@ button.sh-tile-head:active {
 }
 
 button.sh-tile-head:hover .sh-tile-title {
-  color: var(--sh-accent);
-}
-
-.sh-badge {
-  background-color: var(--sh-trough);
-  border-radius: 11px;
-  min-width: 34px;
-  min-height: 34px;
-}
-
-.sh-badge .sh-glyph {
   color: var(--sh-accent);
 }
 

@@ -55,3 +55,11 @@ def test_results_are_unique_and_limited():
     assert len(search.search(CASES["broad"], limit=3)) == 3
     keys = [(r.page_id, r.row_id) for r in everything]
     assert len(keys) == len(set(keys))
+
+
+def test_the_line_under_a_page_title_is_searched_too():
+    """«Как дела с резервными копиями…» under Backups: "скопированного" under Clipboard."""
+    from settings_hub import search
+    index = search.Index()
+    assert index.search("скопированного", limit=1)[0].page_id == "clipboard"
+    assert any(r.page_id == "datetime" for r in index.search("часовой пояс", limit=5))

@@ -63,6 +63,16 @@ for page_id in ("monitor", "notifications", "autostart", "updates"):
     result[page_id] = texts(win._pages[page_id].widget)
 result["history_groups"] = len(history.groups())
 
+# A failed check after one that found updates leaves no "waiting: 1" in the heading.
+from settings_hub.backends.updates import Package  # noqa: E402
+
+upd_page = win._pages["updates"]
+upd_page._show_packages([Package("foo", "1", "2")])
+result["upd_summary_found"] = upd_page.hero_summary.get_visible()
+upd_page._show(None, RuntimeError("no network"), True)
+result["upd_summary_after_fail"] = (upd_page.hero_summary.get_label()
+                                    if upd_page.hero_summary.get_visible() else "")
+
 # Then pick another scale and another mode, answer nothing: each is tried live
 # and comes back by itself (the wait made short).
 import os  # noqa: E402
