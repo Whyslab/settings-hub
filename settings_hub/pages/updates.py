@@ -143,6 +143,8 @@ class UpdatesPage(Page):
 
     def _show_packages(self, packages: list[upd.Package]) -> None:
         sub = self.pending_row.subtitle_label
+        self.set_summary(strings.SUM_UPDATES.format(count=len(packages)) if packages
+                         else strings.UPD_NONE, "sh-warning" if packages else "")
         if not packages:
             sub.set_label(strings.UPD_NONE)
             self.pending_row.title_label.remove_css_class("sh-warning")

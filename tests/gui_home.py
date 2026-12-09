@@ -88,6 +88,9 @@ r["click_shown"] = seg.buttons["a"].get_active() and seg.buttons["a"].get_sensit
 win.show_page("sound")
 spin(0.3)
 r["page"] = snapshot()
+spin(1.0)  # pactl (a stub) answers; the heading says what plays now
+r["sound_summary"] = (win._page("sound").hero_summary.get_label()
+                      if win._page("sound").hero_summary.get_visible() else "")
 r["page_selected"] = win.sidebar.list.get_selected_row().page_id
 
 # Up from the first page in the list moves onto "Home" but does not open it.

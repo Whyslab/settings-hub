@@ -48,6 +48,17 @@ GROUPS = {
     "hub": "Окно настроек",
 }
 
+# The live line in a page's heading: what is the case right now.
+SUM_SOUND = "{device}, {percent}%"
+SUM_SOUND_MUTED = "{device}, без звука"
+SUM_POWER = "{percent}%, {state}"
+SUM_UPDATES = "Ждут обновления: {count}"
+SUM_FIREWALL_ON = "Файрвол включён"
+SUM_FIREWALL_OFF = "Файрвол выключен"
+SUM_SSH_ON = "вход по SSH открыт"
+SUM_CLIP = "Запомнено записей: {count}"
+SUM_CLIP_PAUSED = "Запись на паузе, запомнено: {count}"
+
 # One line under each page's title: what the page is for, in the user's words.
 PAGE_ABOUT = {
     "screen-sleep": "Когда экран тускнеет, блокируется и гаснет, и тёплый свет вечером",

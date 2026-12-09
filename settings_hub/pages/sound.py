@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -200,6 +202,7 @@ class KindGroup:
 
 class SoundPage(Page):
     def build(self) -> None:
+        self._sink: aud.Device | None = None  # the default output, for the heading
         backend = self.ctx.backends.get(aud.BACKEND)
         if backend is None:  # normally created by the app, with a History applier
             backend = aud.Backend(self.ctx.workers)
@@ -264,6 +267,8 @@ class SoundPage(Page):
     # ---- the controller's view -----------------------------------------
 
     def show_audio(self, audio: aud.Audio) -> None:
+        self._sink = next((d for d in audio.sinks if d.name == audio.default_sink), None)
+        self._summarize()
         self.kinds["sink"].show(audio.sinks, audio.default_sink)
         self.kinds["source"].show(audio.sources, audio.default_source)
         self.recorders_label.set_label(", ".join(audio.recorders)
@@ -273,6 +278,19 @@ class SoundPage(Page):
         group = self.kinds.get(kind)
         if group is not None:
             group.show_volume(percent)
+        if kind == "sink" and self._sink is not None:
+            self._sink = dataclasses.replace(self._sink, volume=percent)
+            self._summarize()
+
+    def _summarize(self) -> None:
+        sink = self._sink
+        if sink is None:
+            self.set_summary(strings.HOME_NO_SOUND, "sh-warning")
+        elif sink.mute:
+            self.set_summary(strings.SUM_SOUND_MUTED.format(device=sink.description))
+        else:
+            self.set_summary(strings.SUM_SOUND.format(device=sink.description,
+                                                      percent=sink.volume))
 
     def status(self, text: str) -> None:
         self.ctx.status(text)

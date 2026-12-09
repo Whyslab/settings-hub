@@ -108,6 +108,13 @@ class SecurityPage(Page):
             self.ctx.status(strings.SEC_READ_FAILED.format(error=error))
             return
         self.info = info
+        if info.ufw and info.firewall is not None:
+            text = strings.SUM_FIREWALL_ON if info.firewall else strings.SUM_FIREWALL_OFF
+            if info.ssh_running:
+                text += ", " + strings.SUM_SSH_ON
+            self.set_summary(text, "" if info.firewall else "sh-warning")
+        else:
+            self.set_summary("")
         self._quiet = True
         try:
             self.fw_switch.set_active(bool(info.firewall))

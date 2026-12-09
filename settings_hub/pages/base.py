@@ -64,8 +64,20 @@ class Page:
         self.hero_about = Gtk.Label(label=about, xalign=0, wrap=True, visible=bool(about))
         self.hero_about.add_css_class("sh-hero-about")
         texts.append(self.hero_about)
+        self.hero_summary = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self.hero_summary.add_css_class("sh-hero-summary")
+        texts.append(self.hero_summary)
         hero.append(texts)
         return hero
+
+    def set_summary(self, text: str, level: str = "") -> None:
+        """What is the case right now, under the page's title ("Наушники G435, 25 %").
+        level: "" or "sh-warning" for something to look at."""
+        self.hero_summary.set_label(text)
+        self.hero_summary.set_visible(bool(text))
+        self.hero_summary.remove_css_class("sh-warning")
+        if level:
+            self.hero_summary.add_css_class(level)
 
     # ---- for subclasses ------------------------------------------------
 

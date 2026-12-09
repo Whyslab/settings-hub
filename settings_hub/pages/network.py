@@ -124,6 +124,7 @@ class NetworkPage(Page):
     # ---- the controller's view -----------------------------------------
 
     def show_network(self, info: net.Network) -> None:
+        self._summarize(info)
         self._quiet = True
         try:
             if info.wifi_on is not None:
@@ -399,6 +400,19 @@ class NetworkPage(Page):
             self._join_errors.pop(key, None)
         if self._last_info is not None and not self._form_open():
             self._show_visible(self._last_info)  # also reopens the form (_reopen)
+
+    def _summarize(self, info: net.Network) -> None:
+        current = next((w for w in info.wifi if w.in_use), None)
+        if current is not None:
+            wifi = strings.HOME_WIFI_ON.format(ssid=current.ssid)
+        else:
+            wifi = strings.HOME_WIFI_OFF if info.wifi_on is False else strings.HOME_WIFI_NONE
+        connected = [d.name for d in info.bluetooth if d.connected]
+        if info.bluetooth_on and connected:
+            bt = strings.HOME_BT_DEVICES.format(names=", ".join(connected))
+        else:
+            bt = strings.HOME_BT_ON if info.bluetooth_on else strings.HOME_BT_OFF
+        self.set_summary(f"{wifi}, {bt}")
 
     def refresh_later(self, seconds: int) -> None:
         def again() -> bool:

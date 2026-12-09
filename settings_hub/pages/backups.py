@@ -119,6 +119,7 @@ class BackupsPage(Page):
         expecting = self._expect_kind if time.monotonic() < self._expect_until else ""
         waiting = bool(info.running) or bool(expecting)
         title, hint, level = self.verdict(info, expecting)
+        self.set_summary(title, level)
         state.title_label.set_label(title)
         self._subtitle(state, hint)
         if level:

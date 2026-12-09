@@ -200,6 +200,13 @@ list.sh-nav > row:selected {
   font-size: 0.95rem; /* 14px at 11 pt */
 }
 
+/* What is the case right now: the line a glance at the page is for. */
+.sh-hero-summary {
+  font-size: 0.95rem; /* 14px at 11 pt */
+  font-weight: 600;
+  margin-top: 4px;
+}
+
 .sh-group-title {
   color: var(--sh-fg);
   font-size: 0.95rem; /* 14px at 11 pt */
