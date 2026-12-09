@@ -15,7 +15,7 @@ from gi.repository import GLib, Graphene, Gtk  # noqa: E402
 from .. import registry, strings  # noqa: E402
 from ..history import History  # noqa: E402
 from ..widgets.clamp import Clamp  # noqa: E402
-from ..widgets.icons import tile  # noqa: E402
+from ..widgets.icons import page_icon  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from ..workers import Workers  # noqa: E402
 
@@ -54,7 +54,7 @@ class Page:
         It scrolls with the page, so the rows get the whole height."""
         hero = Gtk.Box(spacing=16)
         hero.add_css_class("sh-hero")
-        hero.append(tile(self.page_id, 52))
+        hero.append(page_icon(self.page_id, 44))
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
                         valign=Gtk.Align.CENTER, hexpand=True)
         self.hero_title = Gtk.Label(label=registry.title(self.page_id), xalign=0, wrap=True)

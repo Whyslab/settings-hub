@@ -28,7 +28,7 @@ from .controllers import screen_sleep as ss_ctl  # noqa: E402
 from .controllers import themes as themes_ctl  # noqa: E402
 from .pages.power import DEVICES_WORKER  # noqa: E402
 from .pages.sound import VOLUME_SETTLE_MS  # noqa: E402
-from .widgets.icons import tile  # noqa: E402
+from .widgets.icons import page_icon  # noqa: E402
 
 if TYPE_CHECKING:
     from .home import Home
@@ -109,7 +109,7 @@ class Tile(Gtk.Box):
         head.set_tooltip_text(strings.HOME_OPEN.format(title=registry.title(self.page_id)))
         head.connect("clicked", lambda *_: home.open_page(self.page_id, ""))
         inner = Gtk.Box(spacing=12)
-        inner.append(tile(self.page_id, 36))
+        inner.append(page_icon(self.page_id, 30))
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER,
                         hexpand=True)
         name = Gtk.Label(label=registry.title(self.page_id), xalign=0, wrap=True,
