@@ -11,6 +11,7 @@ librsvg it falls back to the page's coloured square from style/icons.
 from __future__ import annotations
 
 import logging
+import math
 from functools import lru_cache
 
 import gi
@@ -123,6 +124,60 @@ class Icon(Gtk.DrawingArea):
         rect = Rsvg.Rectangle()
         rect.x, rect.y, rect.width, rect.height = 0, 0, width, height
         handle.render_document(cr, rect)
+
+
+TILE_RADIUS = 0.23  # of the side: the rounded square of the page icons
+TILE_GLYPH = 0.64  # the white line icon's share of the tile
+
+
+class Tile(Gtk.DrawingArea):
+    """A page's icon: its white line glyph on a rounded square of the page's
+    colour, as in the sidebar of macOS settings. The colour is the page's
+    identity: the same in the sidebar, the page heading and the home tiles."""
+
+    def __init__(self, name: str, color: str, size: int = 22) -> None:
+        super().__init__(content_width=size, content_height=size)
+        self.name = name
+        self.rgb = tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        self.add_css_class("sh-tile-icon")
+        self.set_valign(Gtk.Align.CENTER)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_can_target(False)
+        self.set_draw_func(self._draw)
+
+    def _draw(self, _area, cr, width: int, height: int) -> None:
+        side = min(width, height)
+        x0, y0 = (width - side) / 2, (height - side) / 2
+        r = side * TILE_RADIUS
+        cr.new_sub_path()
+        cr.arc(x0 + side - r, y0 + r, r, -math.pi / 2, 0)
+        cr.arc(x0 + side - r, y0 + side - r, r, 0, math.pi / 2)
+        cr.arc(x0 + r, y0 + side - r, r, math.pi / 2, math.pi)
+        cr.arc(x0 + r, y0 + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+        cr.set_source_rgb(*self.rgb)
+        cr.fill()
+        handle = _handle(self.name, "#ffffff", "1.000")
+        if handle is None:
+            return
+        glyph = side * TILE_GLYPH
+        rect = Rsvg.Rectangle()
+        rect.x, rect.y = x0 + (side - glyph) / 2, y0 + (side - glyph) / 2
+        rect.width = rect.height = glyph
+        handle.render_document(cr, rect)
+
+
+def tile(name: str, size: int = 22) -> Gtk.Widget:
+    """A page's coloured icon; without librsvg its coloured square from style/icons."""
+    page = registry.get(name)
+    if page is None:
+        return icon(name, size)
+    if Rsvg is not None and name in SHAPES:
+        return Tile(name, page.color, size)
+    image = Gtk.Image.new_from_file(str(page.icon_path))
+    image.set_pixel_size(size)
+    image.add_css_class("sh-icon")
+    return image
 
 
 def icon(name: str, size: int = 18) -> Gtk.Widget:

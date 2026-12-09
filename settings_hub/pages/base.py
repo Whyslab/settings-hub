@@ -12,8 +12,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import GLib, Graphene, Gtk  # noqa: E402
 
-from .. import strings  # noqa: E402
+from .. import registry, strings  # noqa: E402
 from ..history import History  # noqa: E402
+from ..widgets.clamp import Clamp  # noqa: E402
+from ..widgets.icons import tile  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from ..workers import Workers  # noqa: E402
 
@@ -43,10 +45,27 @@ class Page:
         self._box.add_css_class("sh-page")
         self.widget = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
         self.widget.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        clamp = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        clamp.append(self._box)
-        self.widget.set_child(clamp)
+        self._box.append(self._hero())
+        self.widget.set_child(Clamp(self._box))
         self.build()
+
+    def _hero(self) -> Gtk.Widget:
+        """The page's heading: its coloured icon, title and what it is for.
+        It scrolls with the page, so the rows get the whole height."""
+        hero = Gtk.Box(spacing=16)
+        hero.add_css_class("sh-hero")
+        hero.append(tile(self.page_id, 52))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
+                        valign=Gtk.Align.CENTER, hexpand=True)
+        self.hero_title = Gtk.Label(label=registry.title(self.page_id), xalign=0, wrap=True)
+        self.hero_title.add_css_class("sh-hero-title")
+        texts.append(self.hero_title)
+        about = strings.PAGE_ABOUT.get(self.page_id, "")
+        self.hero_about = Gtk.Label(label=about, xalign=0, wrap=True, visible=bool(about))
+        self.hero_about.add_css_class("sh-hero-about")
+        texts.append(self.hero_about)
+        hero.append(texts)
+        return hero
 
     # ---- for subclasses ------------------------------------------------
 

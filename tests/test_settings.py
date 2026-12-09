@@ -19,7 +19,7 @@ def make(tmp_path: Path, *, start: dict | None = None) -> settings.Settings:
 def test_defaults_are_used_when_the_file_is_missing(tmp_path):
     s = make(tmp_path)
     assert s.get("appearance.theme") == "system"
-    assert s.get("appearance.window_width") == 920
+    assert s.get("appearance.window_width") == 1040
     assert s.get("appearance.maximized") is True  # opens maximized unless turned off
     assert s.get("behavior.start_page") == settings.START_PAGE_HOME
     assert not s.path.exists()  # reading must not create the file
@@ -70,7 +70,7 @@ def test_a_broken_file_falls_back_to_defaults_and_keeps_the_rest(tmp_path):
         "no.such.field": 1,
     })
     assert s.get("appearance.theme") == "dark"
-    assert s.get("appearance.sidebar_width") == 220
+    assert s.get("appearance.sidebar_width") == 236
 
 
 def test_a_torn_file_is_ignored(tmp_path):

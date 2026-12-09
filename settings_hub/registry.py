@@ -39,7 +39,7 @@ class PageInfo:
         return ICON_DIR / self.icon
 
 
-GROUP_ORDER = ("main", "display", "keyboard", "system")  # the order of PAGES below
+GROUP_ORDER = ("main", "display", "keyboard", "apps", "system", "hub")  # the order of PAGES below
 
 # "main" holds the pages of the home screen's tiles, in the tiles' order, so the
 # sidebar starts with what is changed most often.
@@ -51,28 +51,28 @@ PAGES: tuple[PageInfo, ...] = (
     PageInfo("modes", "main", "modes.svg", "#ff9500"),
     PageInfo("themes", "main", "themes.svg", "#ff375f"),
     PageInfo("monitor", "display", "monitor.svg", "#5ac8fa"),
-    PageInfo("wallpaper", "display", "wallpaper.svg", "#32ade6"),
+    PageInfo("wallpaper", "display", "wallpaper.svg", "#34c759"),
     PageInfo("animations", "display", "animations.svg", "#af52de"),
     PageInfo("windows", "display", "windows.svg", "#0a84ff"),
     PageInfo("appearance", "display", "appearance.svg", "#bf5af2"),
     PageInfo("panel", "display", "panel.svg", "#30b0c7"),
-    PageInfo("rama", "display", "rama.svg", "#1c1c1e"),
+    PageInfo("rama", "display", "rama.svg", "#636366"),
     PageInfo("lockscreen", "display", "lockscreen.svg", "#5856d6"),
     PageInfo("binds", "keyboard", "binds.svg", "#8e8e93"),
     PageInfo("game-binds", "keyboard", "game-binds.svg", "#ff3b30"),
     PageInfo("input", "keyboard", "input.svg", "#5e5ce6"),
-    PageInfo("notifications", "system", "notifications.svg", "#ff3b30"),
-    PageInfo("clipboard", "system", "clipboard.svg", "#ac8e68"),
-    PageInfo("screenshots", "system", "screenshots.svg", "#64d2ff"),
-    PageInfo("autostart", "system", "autostart.svg", "#34c759"),
-    PageInfo("default-apps", "system", "default-apps.svg", "#ff9f0a"),
+    PageInfo("notifications", "apps", "notifications.svg", "#ff3b30"),
+    PageInfo("clipboard", "apps", "clipboard.svg", "#ac8e68"),
+    PageInfo("screenshots", "apps", "screenshots.svg", "#64d2ff"),
+    PageInfo("autostart", "apps", "autostart.svg", "#34c759"),
+    PageInfo("default-apps", "apps", "default-apps.svg", "#ff9f0a"),
     PageInfo("updates", "system", "updates.svg", "#007aff"),
     PageInfo("backups", "system", "backups.svg", "#30d158"),
-    PageInfo("security", "system", "security.svg", "#34c759"),
+    PageInfo("security", "system", "security.svg", "#ff9500"),
     PageInfo("datetime", "system", "datetime.svg", "#5ac8fa"),
-    PageInfo("general", "system", "general.svg", "#8e8e93"),
     PageInfo("system", "system", "system.svg", "#8e8e93"),
-    PageInfo("history", "system", "history.svg", "#ff9500"),
+    PageInfo("general", "hub", "general.svg", "#8e8e93"),
+    PageInfo("history", "hub", "history.svg", "#ff9500"),
 )
 
 

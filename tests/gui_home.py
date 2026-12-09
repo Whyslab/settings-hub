@@ -22,6 +22,7 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
+from settings_hub import registry  # noqa: E402
 from settings_hub.history import History  # noqa: E402
 from settings_hub.home import HOME, TILE_PAGES, Seg  # noqa: E402
 from settings_hub.window import Window  # noqa: E402
@@ -40,7 +41,10 @@ def snapshot() -> dict:
         "current": win.current,
         "child": win.stack.get_visible_child_name(),
         "sidebar": win.sidebar.get_visible(),
-        "title": win.title.get_visible(),
+        # the shown page's own heading (the tiles have none)
+        "title": (win.current != HOME
+                  and win._page(win.current).hero_title.get_label() == registry.title(win.current)
+                  and win._page(win.current).hero_title.get_mapped()),
     }
 
 

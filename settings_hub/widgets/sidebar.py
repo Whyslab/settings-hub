@@ -16,9 +16,9 @@ from gi.repository import GObject, Gtk, Pango  # noqa: E402
 
 from .. import registry, search, strings  # noqa: E402
 from ..home import HOME  # noqa: E402
-from .icons import icon  # noqa: E402
+from .icons import icon, tile  # noqa: E402
 
-WIDTH = 220
+WIDTH = 236
 
 
 class NavRow(Gtk.ListBoxRow):
@@ -44,7 +44,7 @@ class HomeRow(Gtk.ListBoxRow):
 
 def _row_box(icon_name: str, title: str, row_title: str | None) -> Gtk.Widget:
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-    box.append(icon(icon_name, 18))
+    box.append(icon(icon_name, 18) if icon_name == HOME else tile(icon_name, 24))
     texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
     texts.append(Gtk.Label(label=title, xalign=0,
                            ellipsize=Pango.EllipsizeMode.END))

@@ -177,15 +177,12 @@ class Window(Gtk.ApplicationWindow):
         )
         self.sidebar.connect("open", self._on_sidebar_open)
 
-        self.title = Gtk.Label(xalign=0)
-        self.title.add_css_class("sh-title")
         self.stack = Gtk.Stack(vexpand=True, hexpand=True)
         self.stack.set_transition_type(self.transition())
         self.status = Gtk.Label(xalign=0, visible=False)
         self.status.add_css_class("sh-status")
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
         content.add_css_class("sh-content")
-        content.append(self.title)
         content.append(self.stack)
         content.append(self.status)
         self.home = Home(self.ctx, self.show_page, self._search_from_home)
@@ -302,14 +299,11 @@ class Window(Gtk.ApplicationWindow):
         self._show_sidebar()
         if page_id == HOME:
             self.stack.set_visible_child_name(HOME)
-            self.title.set_visible(False)
             if changed and self.get_mapped():
                 self.home.refresh()
             return
         page = self._page(page_id)
         self.stack.set_visible_child_name(page_id)
-        self.title.set_label(registry.title(page_id))
-        self.title.set_visible(True)
         if changed and self.get_mapped():
             page.refresh()
         if row_id:

@@ -35,6 +35,7 @@ from .home_tiles import (  # noqa: E402,F401 -- tests reach the tiles as home.X
     backend,
 )
 from .widgets.icons import icon  # noqa: E402
+from .widgets.icons import tile as page_tile  # noqa: E402
 
 HOME = "home"  # the window's id for this screen; not a registry page
 TILE_PAGES = hub_settings.HOME_TILES  # the default order; the setting "home.tiles" picks
@@ -172,7 +173,7 @@ class Home:
             button = Gtk.Button()
             button.add_css_class("sh-small")
             inner = Gtk.Box(spacing=10)
-            inner.append(icon(page.id, 18))
+            inner.append(page_tile(page.id, 26))
             # Whole words on up to two lines: a three-word title fits a narrow column.
             inner.append(Gtk.Label(label=registry.title(page.id), xalign=0, hexpand=True,
                                    wrap=True, wrap_mode=Pango.WrapMode.WORD, lines=2,
@@ -202,7 +203,7 @@ class Home:
         button.add_css_class("sh-small")
         button.add_css_class("sh-pin")
         inner = Gtk.Box(spacing=10)
-        inner.append(icon(pin.page_id, 18))
+        inner.append(page_tile(pin.page_id, 26))
         inner.append(self._two_lines(pin.row_title, pin.page_title))
         if pin.switch:
             switch = Gtk.Switch(valign=Gtk.Align.CENTER, can_target=False, can_focus=False,
