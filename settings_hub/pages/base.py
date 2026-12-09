@@ -124,6 +124,19 @@ class Page:
         row = self.rows.get(row_id)
         if row is None:
             return
+        opened = False
+        parent = row.get_parent()
+        while parent is not None:  # a folded group shows the row first
+            if isinstance(parent, Group) and not parent.expanded:
+                parent.set_expanded(True, animate=False)
+                opened = True
+            parent = parent.get_parent()
+        if opened:  # laid out on the next frame; focus and scroll then
+            GLib.idle_add(lambda: self._reveal_now(row) and False)
+        else:
+            self._reveal_now(row)
+
+    def _reveal_now(self, row: Row) -> None:
         row.grab_focus()  # the viewport scrolls to the focused child
         row.highlight()
         GLib.idle_add(self._scroll_to, row)

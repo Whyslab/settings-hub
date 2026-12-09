@@ -70,7 +70,7 @@ def test_a_broken_file_falls_back_to_defaults_and_keeps_the_rest(tmp_path):
         "no.such.field": 1,
     })
     assert s.get("appearance.theme") == "dark"
-    assert s.get("appearance.sidebar_width") == 236
+    assert s.get("appearance.sidebar_width") == 256
 
 
 def test_a_torn_file_is_ignored(tmp_path):

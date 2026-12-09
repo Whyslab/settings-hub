@@ -174,7 +174,8 @@ class NetworkPage(Page):
         # changed, so read them again.
         self.bt.refresh()
 
-        state = info.tailscale_state or strings.NET_UNKNOWN
+        state = (strings.NET_TAILSCALE_STATES.get(info.tailscale_state, info.tailscale_state)
+                 if info.tailscale_state else strings.NET_UNKNOWN)
         names = ", ".join(info.tailscale_names) or strings.NET_NO_IP
         self.tailscale_label.set_label(strings.NET_TAILSCALE_STATE.format(
             state=(state or "—"), addresses=names))

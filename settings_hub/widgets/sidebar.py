@@ -18,7 +18,7 @@ from .. import registry, search, strings  # noqa: E402
 from ..home import HOME  # noqa: E402
 from .icons import icon, page_icon  # noqa: E402
 
-WIDTH = 236
+WIDTH = 256
 
 
 class NavRow(Gtk.ListBoxRow):

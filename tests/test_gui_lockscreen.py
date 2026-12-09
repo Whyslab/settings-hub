@@ -97,7 +97,7 @@ def test_lockscreen_in_the_window(tmp_path, xvfb):  # noqa: F811
     r = json.loads(out.read_text())
     assert r["errors"] == []
     assert r["preview_first"] is True
-    assert "руками" in r["state_hand"] and r["restore_hidden"] is True
+    assert "вручную" in r["state_hand"] and r["restore_hidden"] is True
     assert r["preview_redrawn"] is True and r["file_untouched"] is True
     assert r["options_saved"]["preset"] == "center" and r["options_saved"]["battery"] is True
     assert r["applied"] is True and r["backup_is_hand"] is True

@@ -25,6 +25,7 @@ from gi.repository import Gio, GLib, Gtk  # noqa: E402
 from settings_hub import registry  # noqa: E402
 from settings_hub.history import History  # noqa: E402
 from settings_hub.home import HOME, TILE_PAGES, Seg  # noqa: E402
+from settings_hub.widgets.rows import Group  # noqa: E402
 from settings_hub.window import Window  # noqa: E402
 from settings_hub.workers import Workers  # noqa: E402
 
@@ -91,6 +92,17 @@ r["page"] = snapshot()
 spin(1.0)  # pactl (a stub) answers; the heading says what plays now
 r["sound_summary"] = (win._page("sound").hero_summary.get_label()
                       if win._page("sound").hero_summary.get_visible() else "")
+
+# A search result inside a folded group: the group opens and the row gets the focus.
+wpage = win._page("windows")
+folded = wpage.rows["group:auto_group"].get_ancestor(Group)
+r["folded_at_first"] = not folded.expanded
+win.show_page("windows", "group:auto_group")
+spin(0.8)
+r["folded_opened"] = folded.expanded
+r["folded_row_focused"] = win.get_focus() is wpage.rows["group:auto_group"]
+win.show_page("sound")
+spin(0.3)
 r["page_selected"] = win.sidebar.list.get_selected_row().page_id
 
 # Up from the first page in the list moves onto "Home" but does not open it.

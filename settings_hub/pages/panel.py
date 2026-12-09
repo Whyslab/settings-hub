@@ -233,7 +233,7 @@ class PanelPage(Page):
                 remove.connect("clicked", lambda *_a, s=section, i=index:
                                self.panel.remove(s, i))
                 box.append(remove)
-                group.add(Row(ctl.module_name(module), module, suffix=box))
+                group.add(Row(ctl.module_name(module), suffix=box))
         self.add_names = self.panel.available()
         labels = [ctl.module_name(m) for m in self.add_names]
         self.add_model.splice(0, self.add_model.get_n_items(),

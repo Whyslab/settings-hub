@@ -7,6 +7,7 @@ finds the same as the Russian word for "sleep" typed with the Russian layout.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from . import registry, strings
@@ -52,9 +53,11 @@ class _Entry:
 def _build_index() -> list[_Entry]:
     entries = []
     for order, page in enumerate(registry.PAGES):
+        # the line under the page's title counts too: "курсор" finds Appearance
+        about = re.findall(r"[\w-]+", strings.PAGE_ABOUT.get(page.id, ""))
         entries.append(_Entry(
             page.id, None, normalize(registry.title(page.id)),
-            tuple(normalize(k) for k in registry.keywords(page.id)), order,
+            tuple(normalize(k) for k in [*registry.keywords(page.id), *about]), order,
         ))
         for row_id, (label, words) in registry.rows(page.id).items():
             entries.append(_Entry(

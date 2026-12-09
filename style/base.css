@@ -214,6 +214,36 @@ list.sh-nav > row:selected {
   margin: 26px 14px 8px 14px;
 }
 
+/* A folded group's heading: the title itself is the button, with a chevron
+   that turns down when the group is open. */
+button.sh-group-toggle {
+  background-color: transparent;
+  border-color: transparent;
+  padding: 0;
+  min-height: 0;
+  border-radius: 8px;
+}
+
+button.sh-group-toggle:hover .sh-group-title {
+  color: var(--sh-accent);
+}
+
+button.sh-group-toggle .sh-chevron {
+  color: var(--sh-fg-dim);
+  margin: 26px 0 8px 0; /* level with the title's own margins */
+  transition: transform 200ms ease-out;
+}
+
+button.sh-group-toggle.sh-open .sh-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.sh-group-toggle .sh-chevron {
+    transition: none;
+  }
+}
+
 /* a search field between a group's heading and its rounded box */
 .sh-list-search {
   margin: 0 0 10px 0;

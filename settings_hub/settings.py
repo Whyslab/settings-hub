@@ -169,7 +169,7 @@ FIELDS: tuple[Field, ...] = (
           group="appearance"),
     Field("appearance.transition", "choice", "none", choices=("none", "fade", "slide"),
           group="appearance"),
-    Field("appearance.sidebar_width", "int", 236, lo=160, hi=320, step=4,
+    Field("appearance.sidebar_width", "int", 256, lo=160, hi=320, step=4,
           group="advanced"),
     Field("appearance.highlight_ms", "int", 1500, lo=300, hi=5000, step=100,
           group="advanced"),

@@ -32,6 +32,10 @@ def choice_labels(var: variables.Var, themes: list[str] | None = None) -> list[t
             for value in var.choices]
 
 
+
+# Groups of rarely changed options, folded under their heading so the page is short.
+FOLDED = {"windows": ("layout", "tabs", "behavior")}
+
 class VariablesPage(Page):
     # The reset row's texts; a page with other settings too says what it covers.
     RESET_TITLE = strings.VAR_RESET
@@ -51,7 +55,8 @@ class VariablesPage(Page):
             v.option == "cursor:theme" for v in variables.for_page(self.page_id)) else None
 
         for group_id, members in variables.grouped(self.page_id):
-            group = self.add_group(Group(strings.VAR_GROUPS[self.page_id][group_id]))
+            group = self.add_group(Group(strings.VAR_GROUPS[self.page_id][group_id],
+                                         collapsed=group_id in FOLDED.get(self.page_id, ())))
             for var in members:
                 control = fields.make(
                     var,
