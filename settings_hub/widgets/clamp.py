@@ -50,3 +50,4 @@ class Clamp(Gtk.Widget):
         if self.child is not None:
             self.child.unparent()
             self.child = None
+        Gtk.Widget.do_dispose(self)  # GtkWidget's own: controllers, layout, a11y
