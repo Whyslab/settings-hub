@@ -109,8 +109,7 @@ page = win._pages["system"]
 if page.space is not space or space.run is not run:  # not an assert: python -O
     sys.exit("refusing to run: the page is not using the fake backend")
 out: dict = {}
-out["counted"] = wait(lambda: page.usage_row.title_label.get_label().startswith(
-    "Домашняя папка:"))
+out["counted"] = wait(lambda: page._counted_at is not None)  # the title is there before
 wait(lambda: page._mounts is not None, 5)
 out["mount_titles"] = [r.title_label.get_label() for r in page._mount_rows]
 out["disk_row_is_first_mount"] = page.rows["disk"] is page._mount_rows[0]
