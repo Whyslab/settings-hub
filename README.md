@@ -107,7 +107,9 @@ The framework:
   coloured icon, and pages that open with their icon, title and one line of what
   they are for above rounded groups of rows (a centred column in a wide window);
   light and dark looks, keyboard control;
-- search over pages (case-insensitive, `yo`/`ye`, wrong keyboard layout);
+- search over pages (case-insensitive, `yo`/`ye`, wrong keyboard layout; when
+  nothing matches exactly, by word stems and without "how to" and "turn on", so
+  "wifi password" or "how to turn on bluetooth" find their rows);
 - the change history with multi-step undo and redo (one user action = one group
   of items);
 - loading of other projects' live modules under private names, and one
@@ -291,6 +293,9 @@ window's own file, `~/.config/hypr/settings-hub.conf`
 - The home screen (`home.py`) opens by default ("Start page" on the General
   page). A tile is a second view of the same controller its page uses, so a
   change made on a tile is applied and undone exactly like one made on the page.
+  The Screen and sleep tile also switches the warm light (off is "Turn off now";
+  on is the schedule, or the night's target at an hour when the schedule is
+  neutral) and "Stay awake".
   Typing in its search field hands the text to the sidebar, which appears with
   the results.
 - The pencil next to the search opens the home editor (`home_edit.py`; Esc or

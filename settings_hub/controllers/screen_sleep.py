@@ -486,6 +486,35 @@ class Controller:
         self._commit({OVERRIDE: True}, labels={OVERRIDE: strings.SS_LABEL_SLIDER},
                      extra=extra)
 
+    def is_warm(self) -> bool | None:
+        """Is the light on screen warmer than neutral; None while not known."""
+        temp = self.shown.get(TEMP_KEY)
+        return None if temp is None else temp < MAX_TEMP
+
+    def warm_light(self, on: bool) -> None:
+        """One switch for the evening light (the home tile).
+
+        Off is "Turn off now". On goes back to the schedule while the schedule is
+        warm; at another hour, where the schedule would show nothing, it sets the
+        night's target by hand. So "on" always ends with a warm screen.
+        """
+        if self.is_warm() is None or self.is_warm() == on:
+            return
+        if not on:
+            self.off_now()
+            return
+        night: dict[str, Any] = {}
+        for key in (TARGET, "night.on", "night.off"):
+            for path, value in to_paths(key, self.shown[key]).items():
+                night[path.removeprefix("night.")] = value
+        scheduled = self.backend.scheduled_temperature(night)
+        if scheduled < MAX_TEMP and self.shown.get(OVERRIDE):
+            self.schedule_toggled(True)
+            return
+        target = min(scheduled, night["target_temp"])
+        self.slider_moved(target if target < MAX_TEMP else SLEEP_MARK_TEMP)
+        self.slider_done()
+
     def off_now(self) -> None:
         """The "Turn off now" button: the slider to neutral, as one series."""
         self.view.show(TEMP_KEY, MAX_TEMP)

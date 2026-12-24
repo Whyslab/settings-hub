@@ -90,6 +90,10 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
     assert r["click_picked"] == ["a"]
     assert r["click_look_kept"] is True and r["click_locked"] is True
     assert r["click_shown"] is True
+    assert r["quick_before_known"] is False
+    assert r["quick_night_on"] is True and r["quick_awake_unknown_locked"] is True
+    assert r["quick_awake_off"] is True
+    assert r["quick_told"] == [["night", False], ["awake", True]]
     assert r["up_from_first"] == {"current": "screen-sleep", "child": "screen-sleep",
                                   "sidebar": True, "title": True}
     assert r["page"] == {"current": "sound", "child": "sound", "sidebar": True, "title": True}

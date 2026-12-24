@@ -86,6 +86,37 @@ r["click_locked"] = not seg.buttons["a"].get_sensitive()
 seg.show({"a"})  # the refresh
 r["click_shown"] = seg.buttons["a"].get_active() and seg.buttons["a"].get_sensitive()
 
+# The screen tile's own two switches, fed as its controller feeds them.
+tile = win.home.all_tiles["screen-sleep"]
+r["quick_before_known"] = tile.quick.get_sensitive()  # no screen-sleep here: locked
+told: list = []
+
+
+class FakeController:
+    warm = True
+
+    def is_warm(self):
+        return self.warm
+
+    def warm_light(self, on):
+        told.append(["night", on])
+
+    def caffeine_toggled(self, on):
+        told.append(["awake", on])
+
+
+real, tile.controller, tile.ok_state = tile.controller, FakeController(), True
+tile.show("night.current_temp", 4000)
+quick = tile.quick.buttons
+r["quick_night_on"] = quick["night"].get_active() and quick["night"].get_sensitive()
+r["quick_awake_unknown_locked"] = not quick["awake"].get_sensitive()
+tile.show("caffeine", False)
+r["quick_awake_off"] = quick["awake"].get_sensitive() and not quick["awake"].get_active()
+quick["night"].set_active(False)  # a click
+quick["awake"].set_active(True)
+r["quick_told"] = told
+tile.controller, tile.ok_state = real, False
+
 win.show_page("sound")
 spin(0.3)
 r["page"] = snapshot()
