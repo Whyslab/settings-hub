@@ -78,7 +78,7 @@ class Seg(Gtk.Box):
                 line = Gtk.Box(spacing=8 if icons else 3, homogeneous=True, vexpand=bool(icons))
                 self.append(line)
             text = Gtk.Label(label=label, ellipsize=Pango.EllipsizeMode.END)
-            button = Gtk.ToggleButton(child=text, hexpand=True)
+            button = Gtk.ToggleButton(child=text, hexpand=True, tooltip_text=label)
             if icons:
                 face = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5,
                                valign=Gtk.Align.CENTER)
