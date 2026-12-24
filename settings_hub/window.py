@@ -307,7 +307,7 @@ class Window(Gtk.ApplicationWindow):
         except (OSError, ValueError, KeyError, TypeError):
             return width, height
 
-    def _fitting_size(self) -> tuple[int, int]:
+    def fitting_size(self) -> tuple[int, int]:
         """The initial size, no larger than the screen has room for."""
         width, height = self._initial_size()
         if self._room is None:
@@ -326,10 +326,13 @@ class Window(Gtk.ApplicationWindow):
         try:
             self.state_dir.mkdir(parents=True, exist_ok=True)
             if self.settings.get("appearance.remember_size") and not self._maximized():
-                width, height = self.get_width(), self.get_height()
-                self._state_file("window.json").write_text(
-                    json.dumps({"width": width, "height": height}) + "\n",
-                    encoding="utf-8")
+                size = self.get_width(), self.get_height()
+                # Cut to this screen, not resized by the user: a larger screen
+                # must get the remembered size back.
+                if size != self.fitting_size() or size == self._initial_size():
+                    self._state_file("window.json").write_text(
+                        json.dumps({"width": size[0], "height": size[1]}) + "\n",
+                        encoding="utf-8")
             if self.settings.get("behavior.start_page") == "last" and self.current:
                 self._state_file("last-page").write_text(self.current + "\n",
                                                          encoding="utf-8")
@@ -502,12 +505,13 @@ class Window(Gtk.ApplicationWindow):
         """
         try:
             self._room = screen_room(subprocess.run(
-                SCREEN_COMMAND, capture_output=True, text=True, timeout=RULE_TIMEOUT_S).stdout)
+                SCREEN_COMMAND, capture_output=True, text=True,
+                timeout=RULE_TIMEOUT_S).stdout) or self._room
         except (OSError, subprocess.SubprocessError) as exc:
             log.warning("screen size: %s", exc)  # the last known room stays
         try:
             done = subprocess.run(["hyprctl", "eval",
-                                   rule_code(*self._fitting_size(), self._maximized())],
+                                   rule_code(*self.fitting_size(), self._maximized())],
                                   capture_output=True, text=True, timeout=RULE_TIMEOUT_S)
             if done.stdout.strip() != "ok":
                 log.info("window rule: %s", (done.stdout or done.stderr).strip()[:200])
@@ -524,7 +528,7 @@ class Window(Gtk.ApplicationWindow):
         not know that Hyprland tiled or maximized the window, and a window
         floated back gets a size of Hyprland's choosing.
         """
-        width, height = self._fitting_size()
+        width, height = self.fitting_size()
         maximized = self._maximized()
         try:
             process = Gio.Subprocess.new(

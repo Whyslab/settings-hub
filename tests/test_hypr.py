@@ -228,7 +228,7 @@ def test_the_size_is_cut_to_the_screen_but_never_enlarged():
 
     def fit(size, room):
         me = SimpleNamespace(_initial_size=lambda: size, _room=room)
-        return window.Window._fitting_size(me)
+        return window.Window.fitting_size(me)
 
     assert fit((1040, 660), (1256, 634)) == (1040, 634)
     assert fit((2400, 1400), (1256, 634)) == (1256, 634)
@@ -253,9 +253,49 @@ def test_the_rule_and_the_check_use_the_cut_size(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", run)
     me = SimpleNamespace(_initial_size=lambda: (1040, 660), _room=None, _maximized=lambda: False)
-    me._fitting_size = lambda: window.Window._fitting_size(me)
+    me.fitting_size = lambda: window.Window.fitting_size(me)
     window.Window._send_rule(me)
     height = window.screen_room(_screen())[1]
     assert f'size = "1040 {height}"' in sent[-1][-1]
-    import inspect
-    assert "_fitting_size()" in inspect.getsource(window.Window._apply_size)
+    # the check after the map: the same size, in what it compares and what it sets
+    compared, fixes = [], []
+
+    class Process:
+        def communicate_utf8_async(self, _in, _cancel, done):
+            done(self, None)
+
+        def communicate_utf8_finish(self, _result):
+            return True, "[]", ""
+
+    monkeypatch.setattr(window.Gio.Subprocess, "new", lambda *_a: Process())
+    monkeypatch.setattr(window, "needs_fix", lambda _out, *size: compared.append(size) or True)
+    me._run_in_order = fixes.extend
+    window.Window._apply_size(me)
+    assert compared == [(1040, height, False)]
+    assert window.resize_command(1040, height) in fixes
+    # an answer that cannot be read keeps the room known before
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: SimpleNamespace(stdout="", stderr=""))
+    window.Window._send_rule(me)
+    assert window.Window.fitting_size(me) == (1040, height)
+
+
+@pytest.mark.parametrize("shown, kept", [
+    ((1256, 634), None),  # only cut to this screen: the large size stays remembered
+    ((900, 500), {"width": 900, "height": 500}),  # resized by the user
+])
+def test_a_small_screen_does_not_shrink_the_remembered_size(tmp_path, shown, kept):
+    pytest.importorskip("gi")
+    import json
+    from types import SimpleNamespace
+
+    from settings_hub import window
+
+    me = SimpleNamespace(
+        state_dir=tmp_path, _state_file=lambda name: tmp_path / name, _room=(1256, 634),
+        settings={"appearance.remember_size": True}, _maximized=lambda: False,
+        _initial_size=lambda: (2000, 1200), get_width=lambda: shown[0],
+        get_height=lambda: shown[1])
+    me.fitting_size = lambda: window.Window.fitting_size(me)
+    window.Window._on_unmap(me, None)
+    saved = tmp_path / "window.json"
+    assert (json.loads(saved.read_text()) if saved.exists() else None) == kept
