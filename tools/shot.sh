@@ -19,6 +19,9 @@
 #   --row      then scroll the page to this row (the window's "page#row" open)
 #   SHOT_FONT  (environment) the interface font, e.g. "Adwaita Sans 16.5"
 #   SHOT_SETTINGS  (environment) a settings.json for the window (home tiles, pins)
+#   SHOT_SCALE  (environment) 2: the double pixels a scaled screen gets (SHOT_SIZE
+#              doubles with it); icons can differ there
+#   SHOT_ICONS  (environment) the desktop's icon theme, e.g. zafiro-dark
 #   SHOT_SIZE  (environment) the screen, WxH (default 1040x660, the window's default)
 #
 # Wallpaper: the pictures of tests/fixtures/wallpapers in $HOME/.config/hypr/wallpapers,
@@ -280,10 +283,15 @@ CSS
 fi
 
 # SHOT_FONT="Adwaita Sans 16.5": the interface font GTK reads (text sizes are rem).
-if [ -n "${SHOT_FONT:-}" ]; then
+if [ -n "${SHOT_FONT:-}${SHOT_ICONS:-}" ]; then
     mkdir -p "$tmp/.config/gtk-4.0"
     [ -f "$tmp/.config/gtk-4.0/settings.ini" ] || printf '[Settings]\n' >"$tmp/.config/gtk-4.0/settings.ini"
-    printf 'gtk-font-name=%s\n' "$SHOT_FONT" >>"$tmp/.config/gtk-4.0/settings.ini"
+    if [ -n "${SHOT_FONT:-}" ]; then
+        printf 'gtk-font-name=%s\n' "$SHOT_FONT" >>"$tmp/.config/gtk-4.0/settings.ini"
+    fi
+    if [ -n "${SHOT_ICONS:-}" ]; then
+        printf 'gtk-icon-theme-name=%s\n' "$SHOT_ICONS" >>"$tmp/.config/gtk-4.0/settings.ini"
+    fi
 fi
 
 if [ -n "$history_file" ]; then
@@ -344,7 +352,7 @@ scheme_arg=""
 env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
     HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" \
     XDG_DATA_HOME="$tmp/.local/share" XDG_CACHE_HOME="$tmp/.cache" XDG_RUNTIME_DIR="$tmp/run" \
-    PATH="$stubs:$PATH" DISPLAY=":$display" GDK_BACKEND=x11 GSK_RENDERER="$renderer" NO_AT_BRIDGE=1 GTK_A11Y=none \
+    PATH="$stubs:$PATH" DISPLAY=":$display" GDK_SCALE="${SHOT_SCALE:-1}" GDK_BACKEND=x11 GSK_RENDERER="$renderer" NO_AT_BRIDGE=1 GTK_A11Y=none \
     SETTINGS_HUB_APP="$ROOT/app.py" SETTINGS_HUB_ROFI_DIR="$tmp/rofi" PYTHONDONTWRITEBYTECODE=1 \
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus" \
     COLD="$cold" SCHEME_ARG="$scheme_arg" PAGE="$page" OUT="$out" SETTLE="$settle" \

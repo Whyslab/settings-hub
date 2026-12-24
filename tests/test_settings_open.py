@@ -28,6 +28,9 @@ case "$*" in
         page=
         for a; do case $a in "[<"*) page=$a ;; esac; done
         echo "activate $page" >>"$d/calls.log"
+        if [ -f "$d/slow" ]; then  # an answer after 1.8 s, for whoever waits that long
+            case "$*" in *"--timeout 1 "*) sleep 1; exit 1 ;; *) sleep 1.8 ;; esac
+        fi
         if [ -f "$d/hung" ]; then sleep 1; echo "Error: Timeout was reached" >&2; exit 1; fi
         [ -f "$d/owner" ] || { echo "Error: not owned" >&2; exit 1; }
         echo "()"
@@ -286,3 +289,13 @@ def test_open_log_is_trimmed(env):
     lines = log.read_text().splitlines()
     assert len(lines) == 1002  # the last 1000 kept, then this call's two lines
     assert lines[0] == "call 29000 x "
+
+
+def test_a_slow_answer_is_not_taken_for_a_failure(env):
+    """After a day in the swap the window took 1.8 s to open; the user was also
+    told that it did not start (24.12.2026)."""
+    env.set("owner")
+    env.set("slow")
+    assert env.run("history") == 0, env.open_log()
+    assert "history running" in env.open_log() and "fallback" not in env.open_log()
+    assert not any(c.startswith("notify-send") for c in env.calls())
