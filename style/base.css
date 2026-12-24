@@ -944,6 +944,66 @@ button.sh-tile-head:hover .sh-tile-title {
   color: var(--sh-fg-dim);
 }
 
+.sh-tile .sh-seg,
+.sh-tile .sh-seg-large button {
+  background-color: color-mix(in srgb, var(--sh-trough) 72%, var(--sh-card));
+}
+
+.sh-tile .sh-seg.sh-seg-large {
+  background-color: transparent;
+  padding: 0;
+}
+
+.sh-seg-large button {
+  border-radius: 14px;
+  min-height: 58px;
+}
+
+.sh-tile .sh-seg-large button:hover {
+  background-color: var(--sh-press);
+}
+
+/* A switch that is on: tinted, not filled. Two or three lit blocks of the full
+   accent on every tile drowned what they stood next to. */
+.sh-tile .sh-seg button:checked,
+.sh-tile .sh-seg-large button:checked {
+  color: var(--sh-fg);
+  background-color: color-mix(in srgb, var(--sh-accent) 34%, var(--sh-card));
+}
+
+.sh-tile .sh-seg button:checked:disabled {
+  color: var(--sh-fg-dim);
+}
+
+.sh-line {
+  font-size: 1.091rem; /* 16px at 11 pt */
+  font-weight: 600;
+}
+
+/* Idle steps: the accent going out, as the screen does. */
+.sh-step {
+  min-height: 6px;
+  margin-bottom: 8px;
+  background-color: color-mix(in srgb, var(--sh-accent) 80%, var(--sh-card));
+}
+
+.sh-step-dim {
+  border-radius: 3px 0 0 3px;
+}
+
+.sh-step-lock {
+  background-color: color-mix(in srgb, var(--sh-accent) 45%, var(--sh-card));
+}
+
+.sh-step-dpms {
+  border-radius: 0 3px 3px 0;
+  background-color: color-mix(in srgb, var(--sh-accent) 18%, var(--sh-card));
+}
+
+.sh-step.sh-step-off {
+  background-color: var(--sh-trough);
+}
+
 button.sh-swatch {
   padding: 0;
   border: 1px solid var(--sh-card-border);
@@ -960,8 +1020,9 @@ button.sh-small {
   background-color: var(--sh-card);
   border: 1px solid var(--sh-card-border);
   border-radius: 16px;
-  min-height: 46px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 11px;
+  font-size: 0.932rem; /* 13.7px at 11 pt: most names on one line */
   font-weight: 500;
 }
 

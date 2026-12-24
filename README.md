@@ -295,7 +295,8 @@ window's own file, `~/.config/hypr/settings-hub.conf`
   change made on a tile is applied and undone exactly like one made on the page.
   The Screen and sleep tile also switches the warm light (off is "Turn off now";
   on is the schedule, or the night's target at an hour when the schedule is
-  neutral) and "Stay awake".
+  neutral) and "Stay awake"; the Sound tile turns the sound and the microphone on
+  and off, the Power tile has the brightness slider.
   Typing in its search field hands the text to the sidebar, which appears with
   the results.
 - Over the tiles, only when something needs a look (`controllers/attention.py`): a

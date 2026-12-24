@@ -26,16 +26,17 @@ from .controllers import network as net_ctl  # noqa: E402
 from .controllers import power as power_ctl  # noqa: E402
 from .controllers import screen_sleep as ss_ctl  # noqa: E402
 from .controllers import themes as themes_ctl  # noqa: E402
-from .pages.power import DEVICES_WORKER  # noqa: E402
+from .pages.power import BRIGHTNESS_SETTLE_MS, DEVICES_WORKER  # noqa: E402
 from .pages.sound import VOLUME_SETTLE_MS  # noqa: E402
-from .widgets.icons import page_icon  # noqa: E402
+from .widgets.icons import icon, page_icon  # noqa: E402
 
 if TYPE_CHECKING:
     from .home import Home
 
 THEME_SWATCHES = 4
+MODE_ICONS = {"work": "work", "game": "game-binds", "night": "screen-sleep", "travel": "travel"}
 CLICK_LOCK_S = 5  # a picked button waits for the refresh, at most this long
-SWATCH_W, SWATCH_H = 60, 58  # the smallest; they share the tile's width
+SWATCH_W, SWATCH_H = 60, 64  # the smallest; they share the tile's width and height
 
 def backend(ctx, name: str, make, register=None):
     """The window's backend of this name, made (and registered) if it has none."""
@@ -51,9 +52,13 @@ def backend(ctx, name: str, make, register=None):
 class Seg(Gtk.Box):
     """Joined toggle buttons; on_pick(value) runs only for a person's click."""
 
-    def __init__(self, items: list[tuple[str, str]], on_pick, columns: int = 0) -> None:
+    def __init__(self, items: list[tuple[str, str]], on_pick, columns: int = 0,
+                 icons: dict[str, str] | None = None) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         self.add_css_class("sh-seg")
+        if icons:  # large buttons of their own, an icon over the name
+            self.add_css_class("sh-seg-large")
+            self.set_spacing(8)
         self.on_pick = on_pick
         self.buttons: dict[str, Gtk.ToggleButton] = {}
         self._quiet = False
@@ -61,10 +66,17 @@ class Seg(Gtk.Box):
         line = None
         for index, (value, label) in enumerate(items):
             if index % per_row == 0:
-                line = Gtk.Box(spacing=3, homogeneous=True)
+                line = Gtk.Box(spacing=8 if icons else 3, homogeneous=True, vexpand=bool(icons))
                 self.append(line)
-            button = Gtk.ToggleButton(label=label, hexpand=True)
-            button.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            text = Gtk.Label(label=label, ellipsize=Pango.EllipsizeMode.END)
+            button = Gtk.ToggleButton(child=text, hexpand=True, tooltip_text=label)
+            if icons:
+                face = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5,
+                               valign=Gtk.Align.CENTER)
+                button.set_child(face)
+                face.append(icon(icons[value], 20))
+                face.append(text)
+                button.update_property([Gtk.AccessibleProperty.LABEL], [label])
             button.connect("toggled", self._toggled, value)
             line.append(button)
             self.buttons[value] = button
@@ -93,6 +105,69 @@ class Seg(Gtk.Box):
         button.set_sensitive(False)
         GLib.timeout_add_seconds(CLICK_LOCK_S, lambda: button.set_sensitive(True) and False)
         self.on_pick(value)
+
+
+class Level(Gtk.Scale):
+    """A tile's slider: on_move(percent) while it moves, on_settle() when it rests."""
+
+    def __init__(self, low: int, label: str, settle_ms: int, on_move, on_settle) -> None:
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL,
+                         adjustment=Gtk.Adjustment(lower=low, upper=100, step_increment=5,
+                                                   page_increment=10))
+        self.set_draw_value(False)
+        self.set_round_digits(0)
+        self.set_hexpand(True)
+        self.set_sensitive(False)  # until the value is known
+        self.update_property([Gtk.AccessibleProperty.LABEL], [label])
+        self._settle_ms, self._on_move, self._on_settle = settle_ms, on_move, on_settle
+        self._quiet = False
+        self._source = 0
+        self.connect("value-changed", self._moved)
+        click = Gtk.GestureClick()
+        click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        click.connect("released", lambda *_: self.settle())
+        self.add_controller(click)
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda *_: self.settle())
+        self.add_controller(focus)
+        # The home screen is the first thing seen: a wheel turned over the
+        # slider must not change anything (the slider is dragged or keyed).
+        wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
+        wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        wheel.connect("scroll", lambda *_: True)
+        self.add_controller(wheel)
+
+    def show_percent(self, percent: int) -> None:
+        """The value as read: not a person's move."""
+        self._quiet = True
+        try:
+            self.set_value(min(100, percent))
+        finally:
+            self._quiet = False
+
+    @property
+    def moving(self) -> bool:
+        """A person is moving it: a value read meanwhile is already old."""
+        return bool(self._source)
+
+    def _moved(self, _scale) -> None:
+        if self._quiet:
+            return
+        self._on_move(int(round(self.get_value())))
+        if self._source:
+            GLib.source_remove(self._source)
+        self._source = GLib.timeout_add(self._settle_ms, self._rested)
+
+    def _rested(self) -> bool:
+        self._source = 0
+        self.settle()
+        return False
+
+    def settle(self) -> None:
+        if self._source:
+            GLib.source_remove(self._source)
+            self._source = 0
+        self._on_settle()
 
 
 class Tile(Gtk.Box):
@@ -174,10 +249,17 @@ class ScreenTile(Tile):
         self.health.set_visible(False)
         self.top.append(self.health)
 
-        numbers = Gtk.Box(spacing=10, homogeneous=True)
+        numbers = Gtk.Box(spacing=4, homogeneous=True)
+        self.bands: dict[str, Gtk.Box] = {}
         self.numbers: dict[str, Gtk.Label] = {}
         for step in self.STEPS:
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            band = Gtk.Box()  # the screen getting darker, step by step
+            band.add_css_class("sh-step")
+            band.add_css_class(f"sh-step-{step}")
+            band.add_css_class("sh-step-off")  # until the minutes are known
+            self.bands[step] = band
+            box.append(band)
             value = Gtk.Label(label="—", xalign=0)
             value.add_css_class("sh-mid")
             box.append(value)
@@ -232,6 +314,10 @@ class ScreenTile(Tile):
     def _show_numbers(self) -> None:
         for step, label in self.numbers.items():
             value = self.values.get(f"idle.{self.profile}.{step}")
+            if value is None or not value["enabled"]:
+                self.bands[step].add_css_class("sh-step-off")
+            else:
+                self.bands[step].remove_css_class("sh-step-off")
             if value is None:
                 label.set_label("—")
             elif value["enabled"]:
@@ -308,77 +394,62 @@ class SoundTile(Tile):
         self.backend = backend(self.ctx, aud.BACKEND, aud.Backend, aud.register)
         self.value = self.big()
         self.append(self.value)
-        self.spacer()
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        self.scale.set_draw_value(False)
-        self.scale.set_round_digits(0)
-        self.scale.set_increments(5, 10)
-        self.scale.set_sensitive(False)
-        self.scale.update_property([Gtk.AccessibleProperty.LABEL], [strings.AUDIO_VOLUME])
-        self.scale.connect("value-changed", self._moved)
-        click = Gtk.GestureClick()
-        click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        click.connect("released", lambda *_: self._settle_now())
-        self.scale.add_controller(click)
-        focus = Gtk.EventControllerFocus()
-        focus.connect("leave", lambda *_: self._settle_now())
-        self.scale.add_controller(focus)
-        # The home screen is the first thing seen: a wheel turned over the
-        # slider must not change the volume (the slider is dragged or keyed).
-        wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
-        wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        wheel.connect("scroll", lambda *_: True)
-        self.scale.add_controller(wheel)
-        self.append(self.scale)
         self.device = self.dim()
+        self.device.set_wrap(True)  # "G435 Wireless Gaming Headset ..." needs both lines
+        self.device.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.device.set_lines(2)
         self.append(self.device)
-        self._quiet = False
-        self._settle_source = 0
+        self.spacer()
+        self.scale = Level(0, strings.AUDIO_VOLUME, VOLUME_SETTLE_MS, self._moved,
+                           lambda: self.controller.commit_volume("sink"))
+        self.append(self.scale)
+        self.heard = Seg([("sink", strings.HOME_SOUND_ON), ("source", strings.HOME_MIC_ON)],
+                         self._pick)
+        self.heard.set_sensitive(False)
+        self.append(self.heard)
+        self.current: dict[str, aud.Device | None] = {}
         self.controller = audio_ctl.Controller(self.backend, self.ctx.history, self)
 
     def refresh(self) -> None:
         self.controller.refresh()
 
-    def _moved(self, scale: Gtk.Scale) -> None:
-        percent = int(round(scale.get_value()))
+    def _moved(self, percent: int) -> None:
         self.value.set_label(strings.AUDIO_PERCENT.format(percent=percent))
-        if self._quiet:
-            return
         self.controller.volume_moved("sink", percent)
-        if self._settle_source:
-            GLib.source_remove(self._settle_source)
-        self._settle_source = GLib.timeout_add(VOLUME_SETTLE_MS, self._settle)
 
-    def _settle(self) -> bool:
-        self._settle_source = 0
-        self._settle_now()
-        return False
+    def _pick(self, kind: str) -> None:
+        device = self.current.get(kind)
+        if device is not None:
+            self.controller.set_mute(kind, device.name, not device.mute)
 
-    def _settle_now(self) -> None:
-        if self._settle_source:
-            GLib.source_remove(self._settle_source)
-            self._settle_source = 0
-        self.controller.commit_volume("sink")
-
-    def _show_percent(self, percent: int, mute: bool = False) -> None:
-        self._quiet = True
-        try:
-            self.scale.set_value(min(100, percent))
-        finally:
-            self._quiet = False
-        text = strings.AUDIO_PERCENT.format(percent=percent)
-        self.value.set_label(f"{text} · {strings.HOME_MUTED}" if mute else text)
+    def _show_percent(self, percent: int) -> None:
+        self.scale.show_percent(percent)
+        self.value.set_label(strings.AUDIO_PERCENT.format(percent=percent))
 
     # the controller's view
     def show_audio(self, audio: aud.Audio) -> None:
-        device = next((d for d in audio.sinks if d.name == audio.default_sink), None)
+        self.current = {kind: next((d for d in audio.devices(kind)
+                                    if d.name == audio.default(kind)), None)
+                        for kind in ("sink", "source")}
+        source = self.current["source"]
+        if source is not None and source.monitor:
+            self.current["source"] = None  # no microphone: what the speakers play, repeated
+        self.heard.set_sensitive(True)
+        self.heard.show({kind for kind, d in self.current.items()
+                         if d is not None and not d.mute})
+        for kind, d in self.current.items():
+            self.heard.buttons[kind].set_sensitive(d is not None)
+        device = self.current["sink"]
         self.scale.set_sensitive(device is not None)
+        self.set_sub(strings.AUDIO_MUTE if device is not None and device.mute else "")
         if device is None:
             self.value.set_label("—")
             self.device.set_label(strings.HOME_NO_SOUND)
             return
-        self._show_percent(device.volume, device.mute)
+        if not self.scale.moving:
+            self._show_percent(device.volume)
         self.device.set_label(device.description)
+        self.device.set_tooltip_text(device.description)
 
     def show_volume(self, kind: str, percent: int) -> None:
         if kind == "sink":
@@ -395,17 +466,25 @@ class NetworkTile(Tile):
 
     def build(self) -> None:
         self.backend = backend(self.ctx, net.BACKEND, net.Backend, net.register)
-        self.wifi_label = Gtk.Label(label="—", xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        self.wifi_label.add_css_class("sh-mid")
-        self.append(self.wifi_label)
-        self.bt_label = self.dim()
-        self.append(self.bt_label)
+        self.wifi_label, self.wifi_about = self._line()
+        self.bt_label, self.bt_about = self._line()
         self.spacer()
         self.radios = Seg([("wifi", strings.NET_WIFI), ("bt", strings.NET_BLUETOOTH)],
                           self._pick)
         self.append(self.radios)
         self.info: net.Network | None = None
         self.controller = net_ctl.Controller(self.backend, self.ctx.history, self)
+
+    def _line(self) -> tuple[Gtk.Label, Gtk.Label]:
+        """What it is connected to, and below, smaller, how."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        name = Gtk.Label(label="—", xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        name.add_css_class("sh-line")
+        about = self.dim()
+        box.append(name)
+        box.append(about)
+        self.append(box)
+        return name, about
 
     def refresh(self) -> None:
         self.controller.refresh()
@@ -443,19 +522,27 @@ class NetworkTile(Tile):
     def show_network(self, info: net.Network) -> None:
         self.info = info
         current = next((w for w in info.wifi if w.in_use), None)
+        about = strings.NET_WIFI
         if current is not None:
-            self.wifi_label.set_label(strings.HOME_WIFI_ON.format(ssid=current.ssid))
+            name = current.ssid
+            about = strings.HOME_WIFI_SIGNAL.format(percent=current.signal)
         elif info.wifi_on is False:
-            self.wifi_label.set_label(strings.HOME_WIFI_OFF)
+            name = strings.HOME_RADIO_OFF
         else:
-            self.wifi_label.set_label(strings.HOME_WIFI_NONE)
+            name = strings.HOME_NOT_CONNECTED
+        self.wifi_label.set_label(name)
+        self.wifi_label.set_tooltip_text(name)
+        self.wifi_about.set_label(about)
         connected = [d.name for d in info.bluetooth if d.connected]
         if info.bluetooth_on and connected:
-            self.bt_label.set_label(strings.HOME_BT_DEVICES.format(names=", ".join(connected)))
+            name = ", ".join(connected)
         elif info.bluetooth_on:
-            self.bt_label.set_label(strings.HOME_BT_ON)
+            name = strings.HOME_BT_NOTHING
         else:
-            self.bt_label.set_label(strings.HOME_BT_OFF)
+            name = strings.HOME_RADIO_OFF
+        self.bt_label.set_label(name)
+        self.bt_label.set_tooltip_text(name)
+        self.bt_about.set_label(strings.NET_BLUETOOTH)
         on = set()
         if info.wifi_on:
             on.add("wifi")
@@ -478,13 +565,17 @@ class PowerTile(Tile):
         self.backend = backend(self.ctx, pw.BACKEND, pw.Backend, pw.register)
         self.value = self.big()
         self.append(self.value)
-        self.spacer()
-        self.extra = self.dim()
+        self.extra = self.dim()  # the mouse and the headphones
         self.extra.set_wrap(True)
         self.extra.set_ellipsize(Pango.EllipsizeMode.NONE)
         self.append(self.extra)
+        self.spacer()
+        self.light = self.dim()
+        self.append(self.light)
+        self.scale = Level(1, strings.POWER_BRIGHTNESS, BRIGHTNESS_SETTLE_MS, self._moved,
+                           lambda: self.controller.commit_brightness())
+        self.append(self.scale)
         self.devices: list[dev.Device] = []
-        self.brightness: int | None = None
         self.controller = power_ctl.Controller(self.backend, self.ctx.history, self)
 
     def refresh(self) -> None:
@@ -501,9 +592,12 @@ class PowerTile(Tile):
             if device.percent is not None:
                 kind = strings.POWER_DEVICE_KINDS.get(device.kind, device.name)
                 parts.append(strings.HOME_DEVICE.format(kind=kind, percent=device.percent))
-        if self.brightness is not None:
-            parts.append(strings.HOME_BRIGHTNESS.format(percent=self.brightness))
-        self.extra.set_label(" · ".join(parts))
+        self.extra.set_label(", ".join(parts))
+        self.extra.set_visible(bool(parts))
+
+    def _moved(self, percent: int) -> None:
+        self.light.set_label(strings.HOME_BRIGHTNESS.format(percent=percent))
+        self.controller.brightness_moved(percent)
 
     # the controller's view
     def show_power(self, info: pw.Power) -> None:
@@ -513,12 +607,14 @@ class PowerTile(Tile):
         else:
             self.value.set_label(strings.POWER_PERCENT.format(percent=info.charge))
             self.set_sub(strings.POWER_STATES.get(info.status, info.status))
-        self.brightness = info.brightness
-        self._show_extra()
+        known = info.brightness is not None
+        self.scale.set_sensitive(known)
+        if not known:  # brightnessctl did not answer, or a screen without a backlight
+            self.light.set_label(strings.HOME_BRIGHTNESS_NONE)
 
     def show_brightness(self, percent: int) -> None:
-        self.brightness = percent
-        self._show_extra()
+        self.scale.show_percent(percent)
+        self.light.set_label(strings.HOME_BRIGHTNESS.format(percent=percent))
 
 
 # ---- Modes -------------------------------------------------------------------
@@ -527,13 +623,11 @@ class ModesTile(Tile):
     page_id = "modes"
 
     def build(self) -> None:
-        hint = self.dim(strings.HOME_MODES_HINT)
-        hint.set_wrap(True)
-        hint.set_ellipsize(Pango.EllipsizeMode.NONE)
-        self.append(hint)
-        self.spacer()
         self.modes = Seg([(m.id, strings.MODES[m.id][0]) for m in hub_modes.MODES],
-                         self._pick, columns=2)
+                         self._pick, columns=2, icons=MODE_ICONS)
+        self.modes.set_vexpand(True)
+        for mode_id, button in self.modes.buttons.items():
+            button.set_tooltip_text(strings.MODES[mode_id][1])
         self.append(self.modes)
         self._on_group: dict[str, list[str]] = {}
         self.controller = modes_ctl.Controller(self.ctx.history, self.ctx.workers, self)
@@ -571,8 +665,8 @@ class ThemesTile(Tile):
     def build(self) -> None:
         self.backend = backend(self.ctx, th.BACKEND, th.Backend, th.register)
         self.set_sub(strings.HOME_THEMES_HINT)
-        self.spacer()
-        self.row = Gtk.Box(spacing=10, homogeneous=True)
+        self.row = Gtk.Grid(column_spacing=10, row_spacing=6, column_homogeneous=True,
+                            vexpand=True)  # pictures, names below: all pictures one height
         self.append(self.row)
         self.swatches: list[tuple[str, Gtk.ToggleButton]] = []
         self._quiet = False
@@ -603,9 +697,9 @@ class ThemesTile(Tile):
             while (child := self.row.get_first_child()) is not None:
                 self.row.remove(child)
             self.swatches = []
-            for theme in shown:
+            for column, theme in enumerate(shown):
                 area = Gtk.DrawingArea(content_width=SWATCH_W, content_height=SWATCH_H,
-                                       hexpand=True)
+                                       hexpand=True, vexpand=True)
                 area.set_draw_func(lambda _a, cr, w, h, t=theme: draw_preview(cr, w, h, t))
                 button = Gtk.ToggleButton()
                 button.add_css_class("sh-swatch")
@@ -614,7 +708,14 @@ class ThemesTile(Tile):
                 button.set_tooltip_text(theme.name)
                 button.update_property([Gtk.AccessibleProperty.LABEL], [theme.name])
                 button.connect("toggled", self._clicked, theme.id)
-                self.row.append(button)
+                self.row.attach(button, column, 0, 1, 1)
+                name = self.dim(theme.name)
+                name.set_xalign(0.5)
+                name.set_justify(Gtk.Justification.CENTER)
+                name.set_wrap(True)  # whole names: their second word tells them apart
+                name.set_lines(2)
+                name.set_valign(Gtk.Align.START)
+                self.row.attach(name, column, 1, 1, 1)
                 self.swatches.append((theme.id, button))
         self._quiet = True
         try:
