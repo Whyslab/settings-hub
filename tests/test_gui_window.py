@@ -115,6 +115,19 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
     assert r["back"] == tiles
     assert r["unknown"] == tiles
     assert r["last_page"] == "power"
+    assert r["bar_wide"] == [False, 256]
+    assert r["bar_narrow"] == [True, False] and r["bar_narrow_width"] < 80
+    assert r["bar_tooltip"] == strings.HOME_TITLE
+    assert r["page_room"] < 630 and r["too_wide"] == []
+    assert r["bar_search"] == [False, True] and r["bar_typed"] == [False, True]
+    assert r["bar_enter"] == [True, False, "sound"]
+    assert r["too_wide_large"] == []
+    assert r["bar_empty_in_use"] is False and r["bar_results_open"] == [False, True]
+    assert r["fold_wide"] == [True, False, True, True]
+    assert r["fold_tight"] == [False, True, True, True]
+    assert r["button_row_is_a_box"] is True
+    assert r["bar_again"] == [True, False, "sound"]
+    assert r["bar_wide_again"] == [False, 256, None]
     # Opening, searching and walking pages changed nothing: no History, only reads.
     assert r["history_groups"] == 0
     calls = log.read_text().splitlines() if log.exists() else []

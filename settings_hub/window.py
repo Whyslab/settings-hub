@@ -34,7 +34,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+gi.require_version("Pango", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from . import hypr, pages, registry, strings  # noqa: E402
 from .binds.writer import WINDOW_CLASS, main_rule_match  # noqa: E402
@@ -49,6 +50,7 @@ log = logging.getLogger(__name__)
 
 WIDTH, HEIGHT = 920, 640
 PREBUILD_AFTER_S = 20
+PAGE_ROOM = 480  # a page narrower than this (at 11 pt) needs the names' room
 STATUS_MS = 5000
 TRANSITIONS = {
     "none": Gtk.StackTransitionType.NONE,
@@ -146,6 +148,21 @@ def resize_command(width: int, height: int) -> list[str]:
                               f"exact {int(width)} {int(height)},{CLASS_MATCH}")
 
 
+def text_scale() -> float:
+    """How much larger than usual (11 pt, 96 dpi) the interface text is."""
+    look = Gtk.Settings.get_default()
+    if look is None:
+        return 1.0
+    font = Pango.FontDescription.from_string(look.props.gtk_font_name or "")
+    size = font.get_size() / Pango.SCALE
+    dpi = look.props.gtk_xft_dpi / 1024 if look.props.gtk_xft_dpi > 0 else 96
+    if size <= 0:
+        size = 11
+    elif font.get_size_is_absolute():  # "Sans 14px": in pixels already
+        size *= 72 / dpi
+    return size / 11 * dpi / 96
+
+
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application, history: History, workers: Workers,
                  state_dir: Path, backends: dict | None = None,
@@ -201,6 +218,12 @@ class Window(Gtk.ApplicationWindow):
         keys.connect("key-released", self._on_key_released)
         self.add_controller(keys)
         self.connect("map", self._on_map)
+        self.connect("realize", lambda *_: self.get_surface().connect(
+            "layout", lambda _s, width, _h: self._fit(width)))
+        look = Gtk.Settings.get_default()
+        if look is not None:
+            for name in ("gtk-font-name", "gtk-xft-dpi"):
+                look.connect(f"notify::{name}", lambda *_: self._fit(self.get_width()))
         self.connect("unmap", self._on_unmap)
 
         self._prebuild_source = 0
@@ -214,6 +237,12 @@ class Window(Gtk.ApplicationWindow):
         if int(seconds) > 0:
             self._prebuild_source = GLib.timeout_add_seconds(
                 int(seconds), self._start_prebuild)
+
+    def _fit(self, width: int) -> None:
+        """The sidebar folds to icons when the page beside it would be cramped."""
+        room = width - self.sidebar.width
+        if width > 1:  # after this frame: a resize inside a resize is lost
+            GLib.idle_add(self.sidebar.set_narrow, room < PAGE_ROOM * text_scale())
 
     # ---- settings helpers -----------------------------------------------
 

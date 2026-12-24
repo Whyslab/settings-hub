@@ -160,6 +160,29 @@ list.sh-nav > row:selected {
   font-weight: 600;
 }
 
+/* A narrow window: only the pages' icons. */
+.sh-sidebar.sh-compact list.sh-nav {
+  padding: 0 8px 10px 8px;
+}
+
+.sh-sidebar.sh-compact list.sh-nav > row {
+  padding: 5px 0;
+}
+
+.sh-nav-line {
+  background-color: var(--sh-border);
+  min-height: 1px;
+  margin: 8px 10px;
+}
+
+button.sh-nav-search {
+  margin: 18px 0 10px 0;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 12px;
+}
+
 .sh-nav-header {
   color: var(--sh-fg-dim);
   font-size: 0.82rem; /* 12px at 11 pt */
