@@ -3,6 +3,11 @@
 Case-insensitive, treats the Russian "yo" as "ye", and also tries the query as if it had been
 typed in the wrong keyboard layout (QWERTY <-> the Russian JCUKEN), so "cjy"
 finds the same as the Russian word for "sleep" typed with the Russian layout.
+
+When nothing matches that way, a second, loose pass looks again (_loose_score):
+"how to", "turn on" and the like are dropped, word endings do not count, and the
+words may be spread over a row and its page ("wifi password"). It never changes what
+an exact query finds.
 """
 
 from __future__ import annotations
@@ -51,13 +56,15 @@ class _Entry:
     about: tuple[str, ...] = ()  # words of the line under a page's title, normalised
 
 
-ABOUT_MIN_WORD = 4  # "как", "что", "и" in a page's description match nothing
+STEM_MIN = 4  # a longer word is not cut shorter than this; one this long loses a letter
+LOOSE_MIN_WORD = 3
+ABOUT_MIN_WORD = 4  # "how", "what", "and" in a page's description match nothing
 
 
 def _build_index() -> list[_Entry]:
     entries = []
     for order, page in enumerate(registry.PAGES):
-        # The line under the page's title counts too ("курсор" finds Appearance),
+        # The line under the page's title counts too ("cursor" finds Appearance),
         # its real words only, and below a row's own label (see _score).
         words = re.findall(r"[\w-]+", strings.PAGE_ABOUT.get(page.id, ""))
         about = tuple(normalize(w) for w in words if len(w) >= ABOUT_MIN_WORD)
@@ -106,9 +113,46 @@ def _score(entry: _Entry, query: str) -> int:
     return score
 
 
+def _stem(word: str) -> str:
+    if len(word) == STEM_MIN and word[-1] in strings.SEARCH_ENDINGS:
+        return word[:-1]
+    while len(word) > STEM_MIN and word[-1] in strings.SEARCH_ENDINGS:
+        word = word[:-1]
+    return word
+
+
+def _loose_words(query: str) -> list[str]:
+    """The query's telling words, without their endings."""
+    words = (w.strip(".-") for w in re.findall(r"[\w.-]+", query))
+    return [_stem(w) for w in words
+            if len(w) >= LOOSE_MIN_WORD and w not in strings.SEARCH_FILLER]
+
+
+def _loose_score(entry: _Entry, page: _Entry, stems: list[str]) -> int:
+    """0 means no match. A row may borrow words from its page, but needs one of its own."""
+    def points(e: _Entry, stem: str) -> int:
+        if any(w.startswith(stem) for w in e.title.split()):
+            return 30
+        if any(w.startswith(stem) for k in e.keywords for w in k.split()):
+            return 25
+        return 15 if any(w.startswith(stem) for w in e.about) else 0
+
+    own = [points(entry, s) for s in stems]
+    if not any(own):
+        return 0
+    total = 0
+    for stem, mine in zip(stems, own, strict=True):
+        got = mine or (points(page, stem) // 2 if entry is not page else 0)
+        if not got:
+            return 0
+        total += got
+    return max(1, total // len(stems) + (5 if entry is page else 0))
+
+
 class Index:
     def __init__(self) -> None:
         self._entries = _build_index()
+        self._pages = {e.page_id: e for e in self._entries if e.row_id is None}
 
     def search(self, text: str, limit: int = 20) -> list[Result]:
         raw = text.strip()
@@ -119,16 +163,12 @@ class Index:
             norm = normalize(converted)
             if norm and norm not in (v for v, _ in variants):
                 variants.append((norm, 1))  # small penalty: the layout was a guess
-        best: dict[tuple[str, str | None], tuple[int, _Entry]] = {}
-        for query, penalty in variants:
-            for entry in self._entries:
-                score = _score(entry, query)
-                if score <= 0:
-                    continue
-                score -= penalty
-                key = (entry.page_id, entry.row_id)
-                if key not in best or best[key][0] < score:
-                    best[key] = (score, entry)
+        best = self._best(variants, _score)
+        if not best:
+            loose = [(words, penalty) for query, penalty in variants
+                     if (words := _loose_words(query))]
+            best = self._best(loose, lambda entry, words: _loose_score(
+                entry, self._pages[entry.page_id], words))
         ranked = sorted(best.values(), key=lambda se: (-se[0], se[1].order, se[1].row_id or ""))
         results = []
         for score, entry in ranked[:limit]:
@@ -137,6 +177,19 @@ class Index:
                 entry.page_id, entry.row_id, score, registry.title(entry.page_id), row_title,
             ))
         return results
+
+    def _best(self, variants, score_of) -> dict[tuple[str, str | None], tuple[int, _Entry]]:
+        best: dict[tuple[str, str | None], tuple[int, _Entry]] = {}
+        for query, penalty in variants:
+            for entry in self._entries:
+                score = score_of(entry, query)
+                if score <= 0:
+                    continue
+                score -= penalty
+                key = (entry.page_id, entry.row_id)
+                if key not in best or best[key][0] < score:
+                    best[key] = (score, entry)
+        return best
 
 
 _default: Index | None = None

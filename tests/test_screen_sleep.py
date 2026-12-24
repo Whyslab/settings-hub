@@ -216,6 +216,92 @@ def test_off_now(world):
     assert len(world.history.groups()) == 1
 
 
+# The home tile's switch "warm light": whatever it says is what the screen shows.
+
+def at(world, monkeypatch, scheduled):
+    monkeypatch.setattr(world.backend, "scheduled_temperature", lambda night, now=None: scheduled)
+
+
+def test_warm_light_off_is_one_step_and_undo_brings_it_back(world):
+    c, _view, _t = page(world)
+    assert c.is_warm() is True  # 4300 K on screen
+    c.warm_light(False)
+    world.loop.pump()
+    assert c.is_warm() is False
+    assert world.cfg()["night"]["manual_override"] is True
+    assert "hyprctl hyprsunset temperature 6500" in world.calls_of("hyprctl")
+    assert len(world.history.groups()) == 1
+    world.history.execute(world.history.plan_undo_last())
+    world.loop.pump()
+    assert world.cfg()["night"]["manual_override"] is False
+    assert "hyprctl hyprsunset temperature 4300" in world.calls_of("hyprctl")
+
+
+def test_warm_light_on_in_the_evening_returns_to_the_schedule(world, monkeypatch):
+    c, _view, _t = page(world)
+    at(world, monkeypatch, 5000)
+    c.warm_light(False)
+    world.loop.pump()
+    c.warm_light(True)
+    world.loop.pump()
+    assert world.cfg()["night"]["manual_override"] is False
+    assert c.shown["night.current_temp"] == 5000 and c.is_warm() is True
+
+
+@pytest.mark.parametrize("override", [False, True])
+@pytest.mark.parametrize("target, expected", [(3000, 3000), (6500, ctl.SLEEP_MARK_TEMP)])
+def test_warm_light_on_by_day_is_warm_at_once(world, monkeypatch, override, target, expected):
+    cfg = world.cfg()
+    cfg["night"].update(manual_override=override, target_temp=target)
+    world.write_cfg(cfg)
+    (world.root / "temperature").write_text("6500\n")
+    c, _view, _t = page(world)
+    at(world, monkeypatch, 6500)  # the schedule itself would show nothing
+    assert c.is_warm() is False
+    c.warm_light(True)
+    world.loop.pump()
+    assert c.shown["night.current_temp"] == expected and c.is_warm() is True
+    assert world.cfg()["night"]["manual_override"] is True
+    assert world.cfg()["night"]["target_temp"] == target  # the plan itself is not touched
+    assert f"hyprctl hyprsunset temperature {expected}" in world.calls_of("hyprctl")
+
+
+def test_warm_light_on_keeps_the_schedule_when_only_the_screen_is_off_it(world, monkeypatch):
+    (world.root / "temperature").write_text("6500\n")
+    c, _view, _t = page(world)  # no override, yet neutral: hyprsunset was restarted
+    at(world, monkeypatch, 5000)
+    c.warm_light(True)
+    world.loop.pump()
+    assert world.cfg()["night"]["manual_override"] is False
+    assert "hyprctl hyprsunset temperature 5000" in world.calls_of("hyprctl")
+    assert len(world.history.groups()) == 1
+
+
+def test_shown_again_takes_what_another_view_changed_a_moment_ago(world):
+    c, view, _t = page(world)
+    c.off_now()
+    world.loop.pump()
+    (world.root / "temperature").write_text("3000\n")  # the page moved it since
+    c.refresh()
+    world.loop.pump()
+    assert view.values["night.current_temp"] == 6500  # the guard, while it stays on screen
+    c.shown_again()
+    world.loop.pump()
+    assert view.values["night.current_temp"] == 3000
+
+
+def test_warm_light_does_nothing_when_already_so_or_unknown(world):
+    c, _view, _t = page(world)
+    before = world.cfg()
+    c.warm_light(True)  # already warm
+    c.shown.pop("night.current_temp")
+    assert c.is_warm() is None
+    c.warm_light(False)
+    c.warm_light(True)
+    world.loop.pump()
+    assert world.cfg() == before and world.history.groups() == []
+
+
 def test_target_and_times_are_written_after_1_5_s(world):
     c, _view, timers = page(world)
     before = world.cfg()

@@ -71,7 +71,7 @@ class Page:
         return hero
 
     def set_summary(self, text: str, level: str = "") -> None:
-        """What is the case right now, under the page's title ("Наушники G435, 25 %").
+        """What is the case right now, under the page's title ("G435 headset, 25 %").
         level: "" or "sh-warning" for something to look at."""
         self.hero_summary.set_label(text)
         self.hero_summary.set_visible(bool(text))

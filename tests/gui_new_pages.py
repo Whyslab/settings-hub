@@ -107,7 +107,7 @@ def pick(nth: int, label: str) -> None:
     spin(0.5)
 
 
-pick(1, "125 %")
+pick(1, "125\u00a0%")
 pick(0, "1920×1080, 40 Гц")
 result["history_after_change"] = len(history.groups())
 out_path.write_text(json.dumps(result, ensure_ascii=False))

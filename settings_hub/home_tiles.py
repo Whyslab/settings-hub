@@ -186,6 +186,9 @@ class ScreenTile(Tile):
             self.numbers[step] = value
         self.append(numbers)
         self.spacer()
+        # What is switched by hand most evenings, without opening the page.
+        self.quick = Seg(list(strings.HOME_QUICK.items()), self._quick)
+        self.append(self.quick)
         self.presets = Seg(list(strings.SS_PRESETS.items()), self._preset)
         self.append(self.presets)
 
@@ -193,9 +196,14 @@ class ScreenTile(Tile):
         self.probed = False  # the power source is known: presets go to the right set
         self.values: dict[str, dict] = {}
         self.ok_state = False
+        self.awake: bool | None = None
         self.presets.set_sensitive(False)
+        self.quick.set_sensitive(False)
         self.controller = ss_ctl.Controller(self.backend, self.ctx.history, self,
                                             settings=self.ctx.settings)
+        # Left open for an hour, the tile follows the schedule like the page does.
+        self.connect("map", lambda *_: self.controller.shown_again())
+        self.connect("unmap", lambda *_: self.controller.set_visible(False))
 
     def refresh(self) -> None:
         self.controller.refresh()
@@ -203,6 +211,23 @@ class ScreenTile(Tile):
     def _preset(self, preset_id: str) -> None:
         if self.ok_state and self.probed:
             self.controller.preset(self.profile, preset_id)
+
+    def _quick(self, name: str) -> None:
+        if not self.ok_state:
+            return
+        if name == "night":
+            self.controller.warm_light(not self.controller.is_warm())
+        else:
+            self.controller.caffeine_toggled(not self.awake)
+
+    def _show_quick(self) -> None:
+        warm = self.controller.is_warm()
+        on = {name for name, state in (("night", warm), ("awake", self.awake)) if state}
+        self.quick.show(on)  # unlocks both; one that is not known yet is locked again
+        self.quick.buttons["night"].set_sensitive(warm is not None)
+        self.quick.buttons["awake"].set_sensitive(
+            self.awake is not None and ss_backend.CAFFEINE_KEY not in self.controller.pending)
+        self.quick.set_sensitive(self.ok_state)
 
     def _show_numbers(self) -> None:
         for step, label in self.numbers.items():
@@ -240,6 +265,11 @@ class ScreenTile(Tile):
         if key.startswith("idle."):
             self.values[key] = value
             self._show_numbers()
+        elif key == ss_backend.TEMP_KEY:
+            self._show_quick()
+        elif key == ss_backend.CAFFEINE_KEY:
+            self.awake = value
+            self._show_quick()
 
     def focused(self, _key: str) -> bool:
         return False
@@ -263,6 +293,7 @@ class ScreenTile(Tile):
     def show_setup(self, state: str, _detail: str) -> None:
         self.ok_state = state == "ok"
         self.presets.set_sensitive(self.ok_state and self.probed)
+        self._show_quick()
         if not self.ok_state:
             self.set_sub(strings.HOME_NOT_SET_UP)
             self.health.set_visible(False)

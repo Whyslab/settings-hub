@@ -63,3 +63,34 @@ def test_the_line_under_a_page_title_is_searched_too():
     index = search.Index()
     assert index.search("скопированного", limit=1)[0].page_id == "clipboard"
     assert any(r.page_id == "datetime" for r in index.search("часовой пояс", limit=5))
+
+
+LOOSE = [  # what a person types -> a page that must be among the first three
+    ("wifi пароль", "network"), ("как включить блютуз", "network"),
+    ("звук тише", "sound"), ("ночной режим", "screen-sleep"), ("не спать", "screen-sleep"),
+    ("сменить язык", "datetime"), ("обновление системы", "updates"),
+    ("анимация закрытия", "animations"), ("горячие клавиши", "binds"), ("hotkey", "binds"),
+    ("экономия батареи", "power"), ("яркость экрана", "power"), ("поменять обои", "wallpaper"),
+    ("wifi password", "network"), ("как поменять обои?", "wallpaper"),
+    ("Мой пароль!", "lockscreen"), ("как сделать темную тему", "themes"),
+    ("включить ssh", "security"), ("rfr drk.xbnm ,k.nep", "network"),  # the wrong layout
+]
+
+
+@pytest.mark.parametrize("query, page", LOOSE)
+def test_a_phrase_in_plain_words_finds_its_page(query, page):
+    assert page in [r.page_id for r in search.search(query, limit=3)]
+
+
+@pytest.mark.parametrize("query", ["принтер", "как включить", "wifi принтер", "громкость zzzz"])
+def test_the_loose_pass_does_not_invent_results(query):
+    """Every telling word must be somewhere; words like "how to" alone find nothing."""
+    assert search.search(query) == []
+
+
+def test_the_loose_pass_never_changes_an_exact_answer(monkeypatch):
+    queries = [c["query"] for c in CASES["find"] + CASES["rows"]] + ["громкость микрофона"]
+    before = [search.search(q) for q in queries]
+    assert all(before)
+    monkeypatch.setattr(search, "_loose_score", lambda *a: 1 / 0)
+    assert [search.search(q) for q in queries] == before

@@ -3,7 +3,9 @@
 import pytest
 
 from settings_hub import registry
-from settings_hub.widgets import icons
+
+pytest.importorskip("gi")  # CI's plain Python has no GTK; the window job has
+from settings_hub.widgets import icons  # noqa: E402
 
 
 @pytest.mark.parametrize("dark", [False, True])

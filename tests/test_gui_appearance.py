@@ -70,7 +70,7 @@ def test_appearance_in_the_window(tmp_path, xvfb):  # noqa: F811
     r = json.loads(out.read_text())
     assert r["errors"] == []
     assert r["font"] == "Adwaita Sans 11" and r["mono"] == "Adwaita Mono 11"
-    assert r["scale_label"] == "125 %"
+    assert r["scale_label"] == "125\u00a0%"
     assert r["panel"] == "JetBrainsMono" and r["kitty"] == "Adwaita Mono 13"
     assert "Adwaita" in r["icons"] and r["icon_selected"] == "Adwaita"  # hidden, but in use
     assert r["sample_icons"] > 0

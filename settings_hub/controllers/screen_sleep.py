@@ -269,6 +269,13 @@ class Controller:
         if visible:
             self._refresh_timer = self.timers.after(self._refresh_ms(), self._tick)
 
+    def shown_again(self) -> None:
+        """Back on screen after another view (the page, the tile) may have changed things:
+        what was touched here before is no longer newer than the sources."""
+        self.touched.clear()
+        self.set_visible(True)
+        self.refresh()
+
     def _tick(self) -> None:
         self._refresh_timer = None
         if not self._visible:
@@ -429,15 +436,18 @@ class Controller:
 
         def back_to_schedule(result: WriteResult) -> list:
             target = self.backend.scheduled_temperature(result.config["night"])
-            self.touched[TEMP_KEY] = self.timers.now()
-            self.shown[TEMP_KEY] = target
-            self.view.show(TEMP_KEY, target)
-            self.backend.queue_temperature(target, self._temp_done)
+            self._show_scheduled(target)
             if temp_before is None:
                 return []
             return [(NIGHT, TEMP_KEY, strings.SS_LABEL_SCHEDULE, temp_before, target)]
 
         self._commit({OVERRIDE: False}, after=back_to_schedule)
+
+    def _show_scheduled(self, target: int) -> None:
+        self.touched[TEMP_KEY] = self.timers.now()
+        self.shown[TEMP_KEY] = target
+        self.view.show(TEMP_KEY, target)
+        self.backend.queue_temperature(target, self._temp_done)
 
     # ---- the "now" slider -------------------------------------------------
 
@@ -485,6 +495,41 @@ class Controller:
             extra.append((NIGHT, TEMP_KEY, strings.SS_LABEL_SLIDER, series["before"], final))
         self._commit({OVERRIDE: True}, labels={OVERRIDE: strings.SS_LABEL_SLIDER},
                      extra=extra)
+
+    def is_warm(self) -> bool | None:
+        """Is the light on screen warmer than neutral; None while not known."""
+        temp = self.shown.get(TEMP_KEY)
+        return None if temp is None else temp < MAX_TEMP
+
+    def warm_light(self, on: bool) -> None:
+        """One switch for the evening light (the home tile).
+
+        Off is "Turn off now". On goes back to the schedule while the schedule is
+        warm; at another hour, where the schedule would show nothing, it sets the
+        night's target by hand. So "on" always ends with a warm screen.
+        """
+        if self.is_warm() is None or self.is_warm() == on:
+            return
+        if not on:
+            self.off_now()
+            return
+        night: dict[str, Any] = {}
+        for key in (TARGET, "night.on", "night.off"):
+            for path, value in to_paths(key, self.shown[key]).items():
+                night[path.removeprefix("night.")] = value
+        scheduled = self.backend.scheduled_temperature(night)
+        if scheduled < MAX_TEMP:
+            if self.shown.get(OVERRIDE):
+                self.schedule_toggled(True)
+            else:  # on schedule, but the screen is not: only set it right, stay on schedule
+                before = self.shown[TEMP_KEY]
+                self._show_scheduled(scheduled)
+                self.history.record([(NIGHT, TEMP_KEY, strings.SS_LABEL_SCHEDULE,
+                                      before, scheduled)])
+            return
+        target = night["target_temp"]
+        self.slider_moved(target if target < MAX_TEMP else SLEEP_MARK_TEMP)
+        self.slider_done()
 
     def off_now(self) -> None:
         """The "Turn off now" button: the slider to neutral, as one series."""

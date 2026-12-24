@@ -1,4 +1,4 @@
-"""«Рама» (a Quickshell shell, github-less project ~/Projects/rama) can own
+"""Rama (a Quickshell shell, github-less project ~/Projects/rama) can own
 org.freedesktop.Notifications instead of HyprPanel. Then Do Not Disturb, the
 stored notifications and clearing are hers, asked over `rama ipc call notif ...`,
 and HyprPanel still runs (the bar) without owning the name. No GTK."""

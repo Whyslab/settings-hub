@@ -83,7 +83,7 @@ esac""", log)
     assert "1920x1080@40" in evals[2] and "1920x1080@60.02" in evals[3], evals
     assert r["history_after_change"] == 0
     assert any("1920×1080, 60,02 Гц" in t for t in r["monitor"]), r["monitor"]
-    assert any(t == "150 %" for t in r["monitor"]), r["monitor"]
+    assert any(t == "150\u00a0%" for t in r["monitor"]), r["monitor"]
     assert "kitty" in r["notifications"], r["notifications"]  # a recent sender to ignore
     assert "The bar" in r["autostart"] and "waybar" in r["autostart"], r["autostart"]
     assert "linux" in r["updates"] and "1 → 2" in r["updates"], r["updates"]

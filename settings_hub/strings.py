@@ -37,6 +37,13 @@ APP_KEYWORDS = "настройки;параметры;settings;"
 
 SEARCH_PLACEHOLDER = "Поиск   Ctrl+F"
 SEARCH_NOTHING = "Ничего не найдено"
+# Words that say what to do, not where: dropped when the exact search finds nothing.
+SEARCH_FILLER = frozenset("""
+    как где что чтобы можно нужно надо мне мой моя мои на в во из для с со и или по при не
+    сделать поставить включить выключить отключить поменять сменить изменить менять настроить
+    настройка настройки задать выбрать открыть убрать найти посмотреть
+""".split())
+SEARCH_ENDINGS = "аеиоуыэюяйь"  # cut from a word's end, so its other forms match
 
 # Sidebar group titles, by registry group id.
 GROUPS = {
@@ -49,9 +56,9 @@ GROUPS = {
 }
 
 # The live line in a page's heading: what is the case right now.
-SUM_SOUND = "{device}, {percent}%"
+SUM_SOUND = "{device}, {percent}\u00a0%"
 SUM_SOUND_MUTED = "{device}, без звука"
-SUM_POWER = "{percent}%, {state}"
+SUM_POWER = "{percent}\u00a0%, {state}"
 SUM_UPDATES = "Ждут обновления: {count}"
 SUM_FIREWALL_ON = "Файрвол включён"
 SUM_FIREWALL_OFF = "Файрвол выключен"
@@ -99,11 +106,13 @@ PAGES = {
     "screen-sleep": {
         "title": "Экран и сон",
         "keywords": [
-            "сон", "блокировка", "простой", "ночной", "фильтр", "тёплый",
+            "сон", "блокировка", "простой", "ночной", "фильтр", "тёплый", "ночной режим",
+            "тёплый свет", "не спать",
             "батарея", "не засыпать", "расписание", "экран", "яркость",
         ],
         "rows": {
-            "caffeine": ("Не засыпать", ["не засыпать", "не гасить", "кофеин", "бодрствовать"]),
+            "caffeine": ("Не засыпать", ["не засыпать", "не спать", "не гасить", "кофеин",
+                                         "бодрствовать"]),
             "ac": ("От сети", [
                 "сон", "простой", "блокировка", "приглушить", "погасить", "зарядка", "питание",
                 "пресет", "набор", "кино", "экономный", "обычный",
@@ -150,7 +159,8 @@ PAGES = {
     },
     "binds": {
         "title": "Сочетания клавиш",
-        "keywords": ["бинд", "бинды", "клавиша", "сочетание", "горячая", "клавиатура", "ярлык"],
+        "keywords": ["бинд", "бинды", "клавиша", "сочетание", "горячая", "горячие клавиши",
+                     "клавиатура", "ярлык", "hotkey", "shortcut"],
         "rows": {
             "list": ("Все сочетания", [
                 "переназначить", "отключить", "вернуть", "сочетание клавиш", "hyprland",
@@ -380,6 +390,7 @@ PAGES["themes"] = {
         "тема", "темы", "оформление", "цвета", "перекрасить", "вид", "внешний вид",
         "catppuccin", "nord", "gruvbox", "dracula", "rose pine", "everforest",
         "tokyo night", "one dark", "monochrome", "под обои", "яркий", "приглушённый",
+        "тёмная тема", "светлая тема",
     ],
     "rows": {
         "system": ("Тема системы", [
@@ -919,10 +930,10 @@ VARS = {
     "decoration:rounding": ("Скругление углов", "Радиус углов окна",
                             ["скругление", "углы", "rounding"]),
     "decoration:active_opacity": ("Прозрачность активного окна",
-                                  "100 % — непрозрачное",
+                                  "100\u00a0% — непрозрачное",
                                   ["прозрачность", "opacity", "активное"]),
     "decoration:inactive_opacity": ("Прозрачность остальных окон",
-                                    "100 % — непрозрачные",
+                                    "100\u00a0% — непрозрачные",
                                     ["прозрачность", "opacity", "неактивные"]),
     "decoration:dim_inactive": ("Затемнять неактивные окна", "Тусклый фон для фокуса",
                                 ["затемнение", "dim", "неактивные"]),
@@ -1094,9 +1105,9 @@ AUDIO_GROUP_IN = "Вход"
 AUDIO_DEVICE = "Устройство"
 AUDIO_VOLUME = "Громкость"
 AUDIO_MUTE = "Без звука"
-AUDIO_PERCENT = "{percent}%"
+AUDIO_PERCENT = "{percent}\u00a0%"
 AUDIO_NO_DEVICES = "Нет устройств"
-AUDIO_VOLUME_DONE = "громкость {percent}%"
+AUDIO_VOLUME_DONE = "громкость {percent}\u00a0%"
 AUDIO_DEFAULT_SINK = "Звук: устройство вывода"
 AUDIO_DEFAULT_SOURCE = "Звук: устройство ввода"
 AUDIO_LABEL_VOLUME = "Звук: громкость ({kind})"
@@ -1116,7 +1127,7 @@ PAGES.update({
             "wifi.radio": ("Wi-Fi", ["wi-fi", "wifi", "радио", "включить", "выключить"]),
             "wifi.current": ("Текущая сеть", ["сеть", "подключение", "сигнал"]),
             "wifi.saved": ("Сохранённые сети", ["сеть", "подключить", "сохранённые"]),
-            "wifi.hidden": ("Скрытая сеть", ["скрытая", "сеть", "пароль", "подключить",
+            "wifi.hidden": ("Скрытая сеть", ["скрытая", "сеть", "пароль", "password", "подключить",
                                              "ssid"]),
             "wifi.visible": ("Подключиться к новой сети", ["пароль", "подключить", "новая сеть",
                                                            "видимые сети", "wi-fi"]),
@@ -1140,7 +1151,7 @@ NET_WIFI_OFF_ASK = "Выключить Wi-Fi?"
 NET_WIFI_OFF_DETAIL = "Интернет и Tailscale могут пропасть, если другого подключения нет."
 NET_WIFI_OFF_OK = "Выключить"
 NET_WIFI_CURRENT = "Текущая сеть"
-NET_WIFI_SIGNAL = "{ssid} · {signal}%"
+NET_WIFI_SIGNAL = "{ssid} · {signal}\u00a0%"
 NET_WIFI_OFF = "Выключено"
 NET_WIFI_NONE = "Не подключено"
 NET_SAVED_GROUP = "Сохранённые сети"
@@ -1150,7 +1161,7 @@ NET_SAVED_OFF = "Не подключено"
 NET_CONNECT = "Подключить"
 NET_VISIBLE_GROUP = "Видимые сети"
 NET_VISIBLE = "{ssid}"
-NET_VISIBLE_DETAIL = "сигнал {signal}% · {security}"
+NET_VISIBLE_DETAIL = "сигнал {signal}\u00a0% · {security}"
 NET_OPEN_SUFFIX = " (открытая)"
 NET_JOIN = "Подключить"
 NET_JOINING = "Подключаю…"
@@ -1190,7 +1201,7 @@ NET_BLUETOOTH_HINT = "Радио Bluetooth: выключить или включ
 BT_MY_DEVICES_NONE = "Сопряжённых устройств нет — найдите новое ниже"
 BT_CONNECTED = "Подключено"
 BT_NOT_CONNECTED = "Не подключено"
-BT_BATTERY = " · заряд {percent}%"
+BT_BATTERY = " · заряд {percent}\u00a0%"
 BT_CONNECT = "Подключить"
 BT_DISCONNECT = "Отключить"
 BT_WORKING = "Подождите…"
@@ -1276,7 +1287,7 @@ PAGES.update({
     "power": {
         "title": "Питание и яркость",
         "keywords": ["питание", "батарея", "заряд", "яркость", "экран",
-                     "профиль", "энергия", "аккумулятор", "износ"],
+                     "профиль", "энергия", "экономия", "аккумулятор", "износ"],
         "rows": {
             "battery.charge": ("Заряд", ["батарея", "заряд", "процент"]),
             "battery.status": ("Состояние батареи", ["заряжается", "разряжается"]),
@@ -1298,7 +1309,7 @@ POWER_CHARGE = "Заряд"
 POWER_STATUS = "Состояние"
 POWER_HEALTH = "Ёмкость"
 POWER_HEALTH_HINT = "Сейчас и при покупке"
-POWER_HEALTH_VALUE = "{percent}% · {full} из {design} Вт·ч"
+POWER_HEALTH_VALUE = "{percent}\u00a0% · {full} из {design} Вт·ч"
 POWER_CYCLES = "Циклы"
 POWER_AC = "Питание"
 POWER_AC_ON = "от сети"
@@ -1313,7 +1324,7 @@ POWER_PROFILES = {
 }
 POWER_SCREEN = "Экран"
 POWER_BRIGHTNESS = "Яркость"
-POWER_PERCENT = "{percent}%"
+POWER_PERCENT = "{percent}\u00a0%"
 POWER_NO_BATTERY = "Батареи нет"
 POWER_STATES = {
     "Full": "Заряжена",
@@ -1327,7 +1338,7 @@ POWER_APPLIED = "Применено: {name}"
 POWER_APPLY_FAILED = "Не удалось: {error}"
 POWER_READ_FAILED = "Не удалось прочитать питание: {error}"
 POWER_DEVICES = "Мышь и наушники"
-POWER_DEVICES_NOTE = ("Предупрежу уведомлением, когда заряд опустится до 20% и до 5%. "
+POWER_DEVICES_NOTE = ("Предупрежу уведомлением, когда заряд опустится до 20\u00a0% и до 5\u00a0%. "
                       "Наушники Bluetooth видны, только пока подключены.")
 POWER_DEVICES_LOOKING = "Ищу устройства…"
 POWER_DEVICES_NONE = "Устройств с батареей не видно"
@@ -1341,7 +1352,7 @@ POWER_DEVICE_ASLEEP = "спит — последнее значение"
 POWER_DEVICE_UNREADABLE = "не читается"
 POWER_DEVICE_UNREADABLE_HINT = "Через USB-приёмник наушники заряд не передают — только по Bluetooth"
 POWER_DEVICE_UNREADABLE_OTHER = "Устройство не сообщает заряд"
-POWER_LOW_TITLE = "{name}: заряд {percent}%"
+POWER_LOW_TITLE = "{name}: заряд {percent}\u00a0%"
 POWER_LOW_BODY = {20: "Пора зарядить.", 5: "Скоро выключится — зарядите сейчас."}
 
 # ---- System page -------------------------------------------------------------
@@ -1400,7 +1411,7 @@ SYS_MEMORY = SYS_TITLES["memory"]
 SYS_TEMPERATURE = SYS_TITLES["temperature"]
 SYS_UPTIME = SYS_TITLES["uptime"]
 SYS_CORES = "{cores} потоков"
-SYS_MEMORY_VALUE = "{used} из {total} ГБ · {percent}%"
+SYS_MEMORY_VALUE = "{used} из {total} ГБ · {percent}\u00a0%"
 SYS_SWAP = "Подкачка: {used} из {total} ГБ"
 SYS_TEMPERATURE_VALUE = "{celsius} °C"
 SYS_UPTIME_HM = "{hours} ч {minutes} мин"
@@ -1426,8 +1437,8 @@ SYS_MOUNT_NAMES = {
     "/efi": "Загрузочный раздел",
     "/boot/efi": "Загрузочный раздел",
 }
-SYS_MOUNT_VALUE = "{percent}%"
-SYS_MOUNT_A11Y = "{name}: занято {percent}%"
+SYS_MOUNT_VALUE = "{percent}\u00a0%"
+SYS_MOUNT_A11Y = "{name}: занято {percent}\u00a0%"
 SYS_MOUNT_HINT = "Свободно {free} из {total}"
 SYS_MOUNT_LOW = "Почти заполнен: свободно {free} из {total}"
 SYS_MOUNT_NONE = "Не удалось прочитать диски"
@@ -1519,19 +1530,19 @@ MODES_GROUP = "Готовые режимы"
 MODES = {
     "work": (
         "Работа",
-        "Отступы, скругления и размытие, обычный профиль питания, яркость 85 %, "
+        "Отступы, скругления и размытие, обычный профиль питания, яркость 85\u00a0%, "
         "ночной фильтр по расписанию", ["работа", "офис"]),
     "game": (
         "Игра",
-        "Без отступов и эффектов, производительность, яркость 100 %, "
+        "Без отступов и эффектов, производительность, яркость 100\u00a0%, "
         "ночной фильтр выключен", ["игра", "fps", "производительность"]),
     "night": (
         "Ночь",
-        "Тёплый ночной фильтр 3200 K, яркость 30 %, приглушённые неактивные окна",
+        "Тёплый ночной фильтр 3200 K, яркость 30\u00a0%, приглушённые неактивные окна",
         ["ночь", "вечер", "тёплый"]),
     "travel": (
         "В дороге",
-        "Экономия энергии, яркость 45 %, без размытия, узкие отступы",
+        "Экономия энергии, яркость 45\u00a0%, без размытия, узкие отступы",
         ["дорога", "батарея", "экономия"]),
 }
 MODE_APPLY = "Включить"
@@ -1632,6 +1643,7 @@ HOME_SOMETHING_DOWN = "Есть сбой"
 HOME_NOW = "Сейчас: {power}"
 HOME_STEPS = {"dim": "приглушить", "lock": "заблокировать", "dpms": "погасить"}
 HOME_OFF = "выкл"
+HOME_QUICK = {"night": "Тёплый свет", "awake": "Не засыпать"}
 HOME_NOT_SET_UP = "Не настроено"
 HOME_MUTED = "без звука"
 HOME_NO_SOUND = "Нет устройства вывода"
@@ -1641,8 +1653,8 @@ HOME_WIFI_OFF = "Wi-Fi выключен"
 HOME_BT_ON = "Bluetooth включён"
 HOME_BT_OFF = "Bluetooth выключен"
 HOME_BT_DEVICES = "Bluetooth: {names}"
-HOME_DEVICE = "{kind} {percent}%"
-HOME_BRIGHTNESS = "Яркость {percent}%"
+HOME_DEVICE = "{kind} {percent}\u00a0%"
+HOME_BRIGHTNESS = "Яркость {percent}\u00a0%"
 HOME_MODES_HINT = "Один щелчок меняет сразу несколько настроек"
 HOME_EDIT = "Изменить главную"
 HOME_EDIT_TITLE = "Главная: что на ней"
@@ -1790,7 +1802,8 @@ PAGES.update({
     "updates": {
         "title": "Обновления",
         "keywords": ["обновления", "обновить", "pacman", "yay", "пакеты", "ядро",
-                     "перезагрузка", "кэш", "сироты", "pacnew"],
+                     "перезагрузка", "кэш", "сироты", "pacnew",
+                     "обновление системы"],
         "rows": {
             "pending": ("Обновления пакетов", ["ждут", "сколько", "список"]),
             "upgrade": ("Обновить систему", ["обновить", "pacman", "yay", "syu"]),
@@ -1842,7 +1855,7 @@ MON_MODE = "Разрешение и частота"
 MON_MODE_VALUE = "{width}×{height}, {rate} Гц"
 MON_SCALE = "Масштаб"
 MON_SCALE_HINT = "Больше — крупнее текст и окна"
-MON_SCALE_VALUE = "{percent} %"
+MON_SCALE_VALUE = "{percent}\u00a0%"
 MON_ENABLED = "Включён"
 MON_ENABLED_HINT = "Последний включённый экран выключить нельзя"
 MON_NOTE = ("Новые настройки сразу видны, и их нужно подтвердить. "
@@ -2171,7 +2184,7 @@ LOOK_MONO = "Моноширинный шрифт"
 LOOK_MONO_HINT = "Код и таблицы в программах GTK"
 LOOK_SCALE = "Размер текста"
 LOOK_SCALE_HINT = "Все надписи программ GTK крупнее или мельче, окна не меняются"
-LOOK_PERCENT = "{percent} %"
+LOOK_PERCENT = "{percent}\u00a0%"
 LOOK_ELSEWHERE = "Панель и терминал"
 LOOK_ELSEWHERE_NOTE = ("У панели и терминала свой шрифт. Здесь можно сделать его таким же, как "
                        "выше; значки панели при этом остаются из Nerd Font.")
@@ -2218,7 +2231,7 @@ PANEL_LOCATIONS = {"top": "Сверху", "bottom": "Снизу"}
 PANEL_FLOATING = "Парящая"
 PANEL_FLOATING_HINT = "С отступом от края экрана и скруглёнными углами"
 PANEL_OPACITY = "Фон панели"
-PANEL_OPACITY_HINT = "0 % — фона нет, видны только кнопки; 100 % — сплошной"
+PANEL_OPACITY_HINT = "0\u00a0% — фона нет, видны только кнопки; 100\u00a0% — сплошной"
 PANEL_AUTOHIDE = "Прятать панель"
 PANEL_AUTOHIDE_HINT = "Панель уходит, пока окно на весь экран или одно на столе"
 PANEL_AUTOHIDES = {"never": "Никогда", "fullscreen": "Когда окно на весь экран",
@@ -2531,6 +2544,16 @@ SEC_READ_FAILED = "Не прочитал состояние защиты: {error
 # ---- «Рама» ---------------------------------------------------------------------
 
 BACKENDS["rama"] = "Рама"
+# What the page says when a value or a command does not work.
+RAMA_NEEDS_BOOL = "{name}: нужно да или нет"
+RAMA_NEEDS_NUMBER = "{name}: нужно число"
+RAMA_TOO_LOW = "{name}: не меньше {limit:g}"
+RAMA_TOO_HIGH = "{name}: не больше {limit:g}"
+RAMA_NO_CHOICE = "{name}: нет такого варианта"
+RAMA_NEEDS_COLOR = "{name}: цвет пишется как #rrggbb"
+RAMA_NO_COMMAND = "rama не установлена"
+RAMA_NO_ANSWER = "«Рама» не ответила за 10 секунд"
+RAMA_NOT_RUNNING = "«Рама» не запущена"
 PAGES["rama"] = {
     "title": "Рама",
     "keywords": ["рама", "rama", "quickshell", "свечение", "подсветка", "микрофон", "блик",

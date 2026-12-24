@@ -34,24 +34,34 @@ BUS = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration
 """
 
 
-def free_display() -> int:
-    n = 99
-    while Path(f"/tmp/.X{n}-lock").exists() or Path(f"/tmp/.X11-unix/X{n}").exists():
-        n += 1
-    return n
+def start_xvfb() -> tuple[subprocess.Popen, int]:
+    """A private Xvfb on :99 or higher. Several test processes may start one at the
+    same moment: the loser of a number exits, and the next number is tried."""
+    for n in range(99, 200):
+        lock = Path(f"/tmp/.X{n}-lock")
+        if lock.exists() or Path(f"/tmp/.X11-unix/X{n}").exists():
+            continue
+        proc = subprocess.Popen(
+            ["Xvfb", f":{n}", "-screen", "0", "920x900x24", "-nolisten", "tcp"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 10
+        while proc.poll() is None and time.monotonic() < end:
+            try:  # ours, and not a neighbour's that took the number first
+                ours = int(lock.read_text()) == proc.pid
+            except (OSError, ValueError):
+                ours = False
+            if ours and Path(f"/tmp/.X11-unix/X{n}").exists():
+                return proc, n
+            time.sleep(0.05)
+        proc.terminate()
+        proc.wait(5)
+    raise AssertionError("Xvfb did not start")
 
 
 @pytest.fixture
-def xvfb(tmp_path):
-    n = free_display()
-    proc = subprocess.Popen(["Xvfb", f":{n}", "-screen", "0", "920x900x24", "-nolisten", "tcp"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def xvfb():
+    proc, n = start_xvfb()
     try:
-        for _ in range(100):
-            if Path(f"/tmp/.X11-unix/X{n}").exists():
-                break
-            time.sleep(0.05)
-        assert proc.poll() is None, "Xvfb did not start"
         yield f":{n}"
     finally:
         proc.terminate()  # our own Xvfb, by pid

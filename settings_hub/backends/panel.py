@@ -346,7 +346,7 @@ class Backend:
         # gjs running the panel's bundle (hyprpanel-fresh.sh extracts it), or hyprpanel
         if b"hyprpanel" in cmdline.lower():
             return pid
-        # «Рама» takes the notifications and HyprPanel runs beside her without
+        # Rama takes the notifications and HyprPanel runs beside her without
         # the name: then the panel is the one gjs on its bundle (not two: that
         # is not ours to choose between). Any other owner (dunst) - not ours.
         if rama.kind_of(raw) == "rama":
