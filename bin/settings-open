@@ -5,7 +5,7 @@
 # nothing on screen:
 #   1. the background copy owns its D-Bus name -> ask it to open the page
 #      (gdbus is a small C program, ~10 ms; starting Python would take 0.3-0.6 s);
-#      it does not answer within 1 s (hung) -> fall back, never start a second one;
+#      it does not answer within 5 s (hung) -> fall back, never start a second one;
 #   2. nobody owns the name -> take a lock and start `app.py --daemon`, wait up
 #      to SETTINGS_HUB_START_WAIT (3) seconds for the name, then open the page;
 #      the lock is held by another press that is starting it -> wait for that
@@ -55,8 +55,10 @@ has_owner() {
         --method org.freedesktop.DBus.NameHasOwner "$APP_ID" 2>/dev/null | grep -q true
 }
 
+# 5 s: after a day in the swap the running copy once took 1.8 s, and with 1 s here
+# the user was told that Settings did not start while its window was opening.
 send_open() {
-    gdbus call --session --timeout 1 --dest "$APP_ID" --object-path "$OBJECT_PATH" \
+    gdbus call --session --timeout 5 --dest "$APP_ID" --object-path "$OBJECT_PATH" \
         --method org.gtk.Actions.Activate open "[<'$page'>]" '{}' >/dev/null 2>&1
 }
 

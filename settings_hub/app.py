@@ -224,10 +224,8 @@ class App(Gtk.Application):
         elif key == "appearance.status_ms":
             pass  # read when the next message appears
         elif key in ("appearance.window_width", "appearance.window_height"):
-            width = int(self.settings.get("appearance.window_width"))
-            height = int(self.settings.get("appearance.window_height"))
             if not self.window.settings.get("appearance.remember_size"):
-                self.window.set_default_size(width, height)
+                self.window.set_default_size(*self.window.fitting_size())
         elif key == "appearance.maximized":
             if self.window.get_visible() and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
                 self.window.refit()  # at once, not on the next opening

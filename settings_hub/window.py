@@ -91,6 +91,45 @@ RULE_TIMEOUT_S = 0.3  # it answers in ~8 ms; a stuck Hyprland must not freeze th
 SIZE_SLACK = 2  # px: Hyprland may round a logical size on a scaled monitor
 
 
+SCREEN_COMMAND = ["hyprctl", "-j", "--batch",
+                  "monitors ; getoption general:border_size ; "
+                  "getoption plugin:hyprbars:bar_height"]
+SCREEN_MARGIN = 4  # px left free above the title bar and below the window
+
+
+def screen_room(answers: str) -> tuple[int, int] | None:
+    """The largest window that fits between the desktop's bars, from
+    SCREEN_COMMAND's answers; None when they cannot be read.
+
+    Hyprland centers the window itself, not the window with the title bar that
+    hyprbars draws above it, so the bar's height is kept free at both ends: with
+    660 on a 720 px high screen the title bar lay under the panel (24.12.2026).
+    """
+    parts: list = []
+    decoder = json.JSONDecoder()
+    at = 0
+    while found := re.search(r"[\[{]", answers[at:]):  # "no such option" is plain text
+        at += found.start()
+        try:
+            part, at = decoder.raw_decode(answers, at)
+        except ValueError:
+            return None
+        parts.append(part)
+    try:
+        monitors = parts[0]
+        screen = next((m for m in monitors if m.get("focused")), monitors[0])
+        width, height = screen["width"] / screen["scale"], screen["height"] / screen["scale"]
+        if screen.get("transform", 0) % 2:  # turned on its side
+            width, height = height, width
+        left, top, right, bottom = screen["reserved"]
+        edge = sum(int(p["int"]) for p in parts[1:])  # the border and the title bar
+        side = int(parts[1]["int"]) if len(parts) > 1 else 0
+        return (int(width - left - right - 2 * (side + SCREEN_MARGIN)),
+                int(height - top - bottom - 2 * (edge + SCREEN_MARGIN)))
+    except (LookupError, TypeError, ValueError, ZeroDivisionError, AttributeError):
+        return None
+
+
 def rule_code(width: int, height: int, maximized: bool) -> str:
     """The main window's rule with the size it is about to be shown at.
 
@@ -137,6 +176,8 @@ def needs_fix(clients_json: str, width: int, height: int, maximized: bool) -> bo
                 or abs(w - width) > SIZE_SLACK or abs(h - height) > SIZE_SLACK)
     except (ValueError, KeyError, TypeError):
         return True
+
+
 NETWORK_SETTLE_S = 6
 
 
@@ -171,6 +212,7 @@ class Window(Gtk.ApplicationWindow):
         self.settings = settings if settings is not None else Settings()
         # Before _initial_size: with "remember the size" on it reads window.json there.
         self.state_dir = state_dir
+        self._room: tuple[int, int] | None = None  # see screen_room
         self.set_default_size(*self._initial_size())
         self.set_hide_on_close(True)
         self.set_decorated(False)
@@ -265,6 +307,13 @@ class Window(Gtk.ApplicationWindow):
         except (OSError, ValueError, KeyError, TypeError):
             return width, height
 
+    def fitting_size(self) -> tuple[int, int]:
+        """The initial size, no larger than the screen has room for."""
+        width, height = self._initial_size()
+        if self._room is None:
+            return width, height
+        return min(width, max(600, self._room[0])), min(height, max(400, self._room[1]))
+
     def _maximized(self) -> bool:
         return bool(self.settings.get("appearance.maximized"))
 
@@ -277,10 +326,13 @@ class Window(Gtk.ApplicationWindow):
         try:
             self.state_dir.mkdir(parents=True, exist_ok=True)
             if self.settings.get("appearance.remember_size") and not self._maximized():
-                width, height = self.get_width(), self.get_height()
-                self._state_file("window.json").write_text(
-                    json.dumps({"width": width, "height": height}) + "\n",
-                    encoding="utf-8")
+                size = self.get_width(), self.get_height()
+                # Cut to this screen, not resized by the user: a larger screen
+                # must get the remembered size back.
+                if size != self.fitting_size() or size == self._initial_size():
+                    self._state_file("window.json").write_text(
+                        json.dumps({"width": size[0], "height": size[1]}) + "\n",
+                        encoding="utf-8")
             if self.settings.get("behavior.start_page") == "last" and self.current:
                 self._state_file("last-page").write_text(self.current + "\n",
                                                          encoding="utf-8")
@@ -452,8 +504,14 @@ class Window(Gtk.ApplicationWindow):
         A .conf Hyprland has no `eval`; there the check after the map fixes it.
         """
         try:
+            self._room = screen_room(subprocess.run(
+                SCREEN_COMMAND, capture_output=True, text=True,
+                timeout=RULE_TIMEOUT_S).stdout) or self._room
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.warning("screen size: %s", exc)  # the last known room stays
+        try:
             done = subprocess.run(["hyprctl", "eval",
-                                   rule_code(*self._initial_size(), self._maximized())],
+                                   rule_code(*self.fitting_size(), self._maximized())],
                                   capture_output=True, text=True, timeout=RULE_TIMEOUT_S)
             if done.stdout.strip() != "ok":
                 log.info("window rule: %s", (done.stdout or done.stderr).strip()[:200])
@@ -470,7 +528,7 @@ class Window(Gtk.ApplicationWindow):
         not know that Hyprland tiled or maximized the window, and a window
         floated back gets a size of Hyprland's choosing.
         """
-        width, height = self._initial_size()
+        width, height = self.fitting_size()
         maximized = self._maximized()
         try:
             process = Gio.Subprocess.new(

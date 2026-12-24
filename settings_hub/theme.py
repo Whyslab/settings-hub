@@ -40,6 +40,10 @@ from . import registry  # noqa: E402
 log = logging.getLogger(__name__)
 
 THEME = "Default"
+# The desktop's icon theme too: zafiro-dark draws a folder for the search field's
+# icon on a scaled screen and has no "folder-open-symbolic" at all (24.12.2026).
+# GTK depends on this one; without it GTK's built-in icons are used.
+ICON_THEME = "Adwaita"
 CSS_PATH = registry.ROOT / "style" / "base.css"
 FONT_DIR = registry.ROOT / "style" / "fonts"
 PRIORITY = Gtk.STYLE_PROVIDER_PRIORITY_USER + 100
@@ -95,7 +99,8 @@ class Theme:
         self._gnome: Gio.Settings | None = None
 
         self._keep_theme()
-        self.settings.connect("notify::gtk-theme-name", lambda *_: self._keep_theme())
+        for name in ("notify::gtk-theme-name", "notify::gtk-icon-theme-name"):
+            self.settings.connect(name, lambda *_: self._keep_theme())
 
         self.provider = Gtk.CssProvider()
         self.provider.connect("parsing-error", self._on_css_error)
@@ -148,6 +153,8 @@ class Theme:
     def _keep_theme(self) -> None:
         if self.settings.get_property("gtk-theme-name") != THEME:
             self.settings.set_property("gtk-theme-name", THEME)
+        if self.settings.get_property("gtk-icon-theme-name") != ICON_THEME:
+            self.settings.set_property("gtk-icon-theme-name", ICON_THEME)
 
     def _set_scheme(self, scheme: Gtk.InterfaceColorScheme) -> None:
         if self.settings.get_property("gtk-interface-color-scheme") != scheme:
