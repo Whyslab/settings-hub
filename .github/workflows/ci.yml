@@ -15,8 +15,8 @@ jobs:
     name: Lint and tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install ruff pytest
@@ -38,7 +38,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git gtk4 python-gobject python-cairo python-pytest \
             xorg-server-xvfb dbus librsvg ttf-dejavu adwaita-icon-theme lua54 imagemagick
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run as a normal user (the tests check file modes and owners)
         env:
           GDK_DISABLE: gl  # no GPU here: Mesa's DRI3 warnings would fail the stderr checks
@@ -52,7 +52,7 @@ jobs:
     name: Shell scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Syntax check
         run: |
           set -eu
@@ -66,7 +66,7 @@ jobs:
     name: Sandbox install and uninstall
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install into a sandbox, check, remove it
         run: |
           set -eu
@@ -101,7 +101,7 @@ jobs:
     name: Nothing personal shipped
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: No personal identifiers, addresses or home paths; Cyrillic only where allowed
         run: |
           set -eu

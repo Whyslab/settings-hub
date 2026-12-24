@@ -238,7 +238,7 @@ STUB
 
 # Animations.
 mkdir -p "$tmp/rofi/bin" "$tmp/.config/rofi-launcher"
-cp -r "$ROOT/tests/fixtures/rofi/rofi_hub" "$ROOT/tests/fixtures/rofi/data" "$tmp/rofi/"
+cp -R "$ROOT/tests/fixtures/rofi/rofi_hub" "$ROOT/tests/fixtures/rofi/data" "$tmp/rofi/"
 printf '#!/bin/sh\necho "anim-preview.sh $* REOPEN=$ANIM_PREVIEW_REOPEN" >>"%s/calls.log"\n' \
     "$tmp" >"$tmp/rofi/bin/anim-preview.sh"
 chmod +x "$tmp/rofi/bin/anim-preview.sh"
@@ -275,7 +275,7 @@ CSS
     theme_src=${XDG_DATA_HOME:-$HOME/.local/share}/themes/Monochrome-Vivid
     if [ -d "$theme_src" ]; then
         mkdir -p "$tmp/.local/share/themes"
-        cp -r "$theme_src" "$tmp/.local/share/themes/"
+        cp -R "$theme_src" "$tmp/.local/share/themes/"
     fi
 fi
 
