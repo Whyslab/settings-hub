@@ -304,6 +304,10 @@ window's own file, `~/.config/hypr/settings-hub.conf`
   opens the row. Read locally, without the network; "What needs attention" on the
   General page turns it off. A window (or a text size) too narrow for four columns
   gets two.
+- In a narrow window (half a screen) or with a large text size the sidebar becomes a
+  strip of icons (names in tooltips; its search button or Ctrl+F opens it), and a
+  row whose control does not fit beside the text puts it under the text
+  (`widgets/fold.py`).
 - Search forgives one wrong, missing, extra or swapped letter in a word of five
   letters or more, only when nothing matches exactly.
 - The pencil next to the search opens the home editor (`home_edit.py`; Esc or

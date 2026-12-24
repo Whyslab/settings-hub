@@ -15,9 +15,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
+from .fold import Fold  # noqa: E402
 from .icons import icon  # noqa: E402
 
 HIGHLIGHT_MS = 1500
+# Always fit beside the text: a plain box lays them out twice as fast as a Fold.
+SMALL = (Gtk.Switch, Gtk.Button)
 _highlight_ms = HIGHLIGHT_MS
 
 
@@ -39,7 +42,6 @@ class Row(Gtk.ListBoxRow):
         super().__init__()
         self.row_id = row_id
         self.set_activatable(activatable)
-        inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2,
                         valign=Gtk.Align.CENTER, hexpand=True)
         self.title_label = Gtk.Label(label=title, xalign=0, wrap=True)
@@ -49,10 +51,16 @@ class Row(Gtk.ListBoxRow):
         if subtitle:
             self.subtitle_label.set_label(subtitle)
         texts.append(self.subtitle_label)
-        inner.append(texts)
         if suffix is not None:
             suffix.set_valign(Gtk.Align.CENTER)
-            inner.append(suffix)
+        inner: Gtk.Widget
+        if suffix is not None and not isinstance(suffix, SMALL):
+            inner = Fold(texts, suffix)
+        else:  # a page may add its buttons later
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            inner.append(texts)
+            if suffix is not None:
+                inner.append(suffix)
         if below is None:
             inner.add_css_class("sh-row-inner")
             self.set_child(inner)

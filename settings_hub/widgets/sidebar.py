@@ -4,6 +4,9 @@ With an empty search field it lists "Home" (the tiles) and then the pages,
 grouped, each with its line icon. While text is typed the same list shows search results instead
 ("Page" or "Page -> row"). Enter in the field opens the first result; Down
 moves into the list. Emits "open" with (page_id, row_id or "").
+
+set_narrow(True) folds it to a strip of icons (the names are tooltips); the search
+button, or Ctrl+F, opens it again for as long as the search is used.
 """
 
 from __future__ import annotations
@@ -12,13 +15,14 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Pango", "1.0")
-from gi.repository import GObject, Gtk, Pango  # noqa: E402
+from gi.repository import GLib, GObject, Gtk, Pango  # noqa: E402
 
 from .. import registry, search, strings  # noqa: E402
 from ..home import HOME  # noqa: E402
 from .icons import icon, page_icon  # noqa: E402
 
 WIDTH = 256
+COMPACT_WIDTH = 64
 
 
 class NavRow(Gtk.ListBoxRow):
@@ -29,6 +33,7 @@ class NavRow(Gtk.ListBoxRow):
         self.group = page.group
         self.row_id = row_id
         self.set_child(_row_box(page.id, registry.title(page.id), row_title))
+        self.label = registry.title(page.id)
 
 
 class HomeRow(Gtk.ListBoxRow):
@@ -40,6 +45,7 @@ class HomeRow(Gtk.ListBoxRow):
         self.group = HOME
         self.row_id = None
         self.set_child(_row_box(HOME, strings.HOME_TITLE, None))
+        self.label = strings.HOME_TITLE
 
 
 def _row_box(icon_name: str, title: str, row_title: str | None) -> Gtk.Widget:
@@ -77,7 +83,19 @@ class Sidebar(Gtk.Box):
         self.entry.set_max_width_chars(1)
         self.entry.connect("search-changed", self._on_search_changed)
         self.entry.connect("activate", self._on_entry_activate)
+        self.entry.connect("changed", lambda *_: self._fold())  # at once, not when it settles
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda *_: GLib.idle_add(self._fold))
+        self.entry.add_controller(focus)
         self.append(self.entry)
+        self.search_button = Gtk.Button(visible=False, halign=Gtk.Align.CENTER)
+        self.search_button.add_css_class("sh-nav-search")
+        self.search_button.set_child(icon("search", 18))
+        self.search_button.set_tooltip_text(strings.SEARCH_PLACEHOLDER)
+        self.search_button.update_property([Gtk.AccessibleProperty.LABEL],
+                                           [strings.SEARCH_PLACEHOLDER])
+        self.search_button.connect("clicked", lambda *_: self.focus_search())
+        self.append(self.search_button)
 
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.list.add_css_class("sh-nav")
@@ -91,12 +109,44 @@ class Sidebar(Gtk.Box):
         self.append(scroller)
 
         self._searching = False
+        self.narrow = False  # the window has no room for the names
+        self.compact = False  # ...and they are hidden now
         self._fill_pages()
 
     def set_width(self, width: int) -> None:
         """The General page's "sidebar width": applied without a restart."""
         self.width = max(140, int(width))
-        self.set_size_request(self.width, -1)
+        if not self.compact:
+            self.set_size_request(self.width, -1)
+
+    def set_narrow(self, narrow: bool) -> None:
+        if narrow != self.narrow:
+            self.narrow = narrow
+            self._fold()
+
+    def _fold(self, searching: bool = False) -> bool:
+        """Only icons in a narrow window, unless the search is in use."""
+        root = self.get_root()
+        focus = root.get_focus() if root is not None else None
+        in_use = (searching or bool(self.entry.get_text())
+                  or (focus is not None and focus.is_ancestor(self.entry)))
+        compact = self.narrow and not in_use
+        if compact != self.compact:
+            self.compact = compact
+            self.set_size_request(COMPACT_WIDTH if compact else self.width, -1)
+            (self.add_css_class if compact else self.remove_css_class)("sh-compact")
+            self.entry.set_visible(not compact)
+            self.search_button.set_visible(compact)
+            self._show_names()
+            self.list.invalidate_headers()
+        return False  # also an idle callback: once
+
+    def _show_names(self) -> None:
+        for row in self._rows():
+            row.get_child().get_last_child().set_visible(not self.compact)
+            row.get_child().set_halign(Gtk.Align.CENTER if self.compact else Gtk.Align.FILL)
+            row.set_tooltip_text(row.label if self.compact else None)
+            row.update_property([Gtk.AccessibleProperty.LABEL], [row.label])
 
     @staticmethod
     def _nothing_found() -> Gtk.Widget:
@@ -112,6 +162,7 @@ class Sidebar(Gtk.Box):
         self.list.append(HomeRow())
         for page in registry.PAGES:
             self.list.append(NavRow(page))
+        self._show_names()
         self.list.invalidate_headers()
 
     def _fill_results(self, results: list[search.Result]) -> None:
@@ -125,6 +176,11 @@ class Sidebar(Gtk.Box):
         if (self._searching or row.group == HOME
                 or (before is not None and before.group == row.group)):
             row.set_header(None)
+            return
+        if self.compact:
+            line = Gtk.Separator()
+            line.add_css_class("sh-nav-line")
+            row.set_header(line)
             return
         label = Gtk.Label(label=strings.GROUPS[row.group], xalign=0)
         label.add_css_class("sh-nav-header")
@@ -144,6 +200,7 @@ class Sidebar(Gtk.Box):
                 return
 
     def focus_search(self) -> None:
+        self._fold(searching=True)
         self.entry.grab_focus()
         self.entry.select_region(0, -1)
 
@@ -196,6 +253,10 @@ class Sidebar(Gtk.Box):
             first = results[0]
             entry.set_text("")
             self.emit("open", first.page_id, first.row_id or "")
+            root = self.get_root()
+            focus = root.get_focus() if root is not None else None
+            if self.narrow and focus is not None and focus.is_ancestor(entry):
+                self.focus_list()  # out of the field: the names fold away again
 
     def _on_row_activated(self, _list, row: NavRow) -> None:
         self._open_row(row)

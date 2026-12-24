@@ -25,7 +25,7 @@ from ..widgets import fields  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from .base import Page  # noqa: E402
 
-PREVIEW_W, PREVIEW_H = 560, 315
+PREVIEW_W, PREVIEW_H = 320, 315  # the least; it is as wide as the page
 SETTLE_MS = 500  # a number is applied to the draft once it has been still this long
 
 

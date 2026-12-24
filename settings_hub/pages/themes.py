@@ -20,6 +20,7 @@ from .. import strings  # noqa: E402
 from ..backends import themes as th  # noqa: E402
 from ..backends import wallpaper as wp  # noqa: E402
 from ..controllers import themes as ctl  # noqa: E402
+from ..widgets.fold import Fold  # noqa: E402
 from ..widgets.rows import Group, Row  # noqa: E402
 from .base import Page  # noqa: E402
 from .wallpaper import TILE_W, Tile, texture_from  # noqa: E402
@@ -223,11 +224,8 @@ class ThemesPage(Page):
         self.name_entry.connect("activate", lambda *_: self._save_custom())
         below = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         below.append(self.name_entry)
-        line = Gtk.Box(spacing=12)
         colours.set_hexpand(True)
-        line.append(colours)
-        line.append(save)
-        below.append(line)
+        below.append(Fold(colours, save))  # in a narrow window the button goes under
         self.rows["custom"] = self.custom_group.add(Row(strings.TH_CUSTOM_NAME, below=below,
                                                         row_id="custom"))
 

@@ -26,7 +26,8 @@ from settings_hub import registry  # noqa: E402
 from settings_hub.controllers import attention  # noqa: E402
 from settings_hub.history import History  # noqa: E402
 from settings_hub.home import HOME, TILE_PAGES, Seg  # noqa: E402
-from settings_hub.widgets.rows import Group  # noqa: E402
+from settings_hub.widgets.fold import Fold  # noqa: E402
+from settings_hub.widgets.rows import Group, Row  # noqa: E402
 from settings_hub.window import Window  # noqa: E402
 from settings_hub.workers import Workers  # noqa: E402
 
@@ -237,6 +238,83 @@ r["back"] = snapshot()
 win.show_page("no-such-page")
 spin(0.2)
 r["unknown"] = snapshot()
+
+# Half a screen (1280 / 2, less the gaps): only icons in the sidebar, every page fits.
+win.show_page("sound", "")
+win.set_default_size(1040, 660)
+spin(0.6)
+bar = win.sidebar
+r["bar_wide"] = [bar.compact, bar.get_width()]
+win.set_default_size(630, 660)
+spin(0.8)
+r["bar_narrow"] = [bar.compact, bar.entry.get_mapped()]
+r["bar_narrow_width"] = bar.get_width()
+r["bar_tooltip"] = bar.list.get_row_at_index(0).get_tooltip_text()
+r["page_room"] = win.stack.get_width()
+r["too_wide"] = []
+for page in registry.PAGES:
+    need = win._page(page.id)._box.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    if need > r["page_room"]:
+        r["too_wide"].append([page.id, need])
+bar.search_button.emit("clicked")
+spin(0.4)
+focus = win.get_focus()
+r["bar_search"] = [bar.compact, focus is not None and focus.is_ancestor(bar.entry)]
+bar._fold()  # looked at again: the field is in use though it is empty
+r["bar_empty_in_use"] = bar.compact
+bar.entry.set_text("зв")
+spin(0.6)
+bar.focus_list()  # down to the results: their names must stay
+spin(0.3)
+r["bar_results_open"] = [bar.compact, bar.contains_focus(win.get_focus())]
+bar.entry.grab_focus()
+r["bar_typed"] = [bar.compact, bar.searching]
+bar.entry.emit("activate")  # Enter: the first result opens, the names fold away
+spin(0.6)
+r["bar_enter"] = [bar.compact, bar.searching, win.current]
+bar.search_button.emit("clicked")
+win._page("sound").focus_first()
+spin(0.6)
+r["bar_again"] = [bar.compact, bar.searching, bar.list.get_selected_row().page_id]
+win.set_default_size(1040, 660)
+spin(0.8)
+r["bar_wide_again"] = [bar.compact, bar.get_width(),
+                       bar.list.get_row_at_index(0).get_tooltip_text()]
+
+# A large text in the same half: controls go under their text, still nothing is cut.
+look = Gtk.Settings.get_default()
+usual = look.props.gtk_font_name
+look.props.gtk_font_name = "Sans 16.5"
+win.set_default_size(630, 660)
+spin(0.8)
+r["too_wide_large"] = [
+    page.id for page in registry.PAGES
+    if win._page(page.id)._box.measure(Gtk.Orientation.HORIZONTAL, -1)[0] > win.stack.get_width()]
+look.props.gtk_font_name = usual
+spin(0.4)
+
+# A row's control: beside the text, or under it; a button's row is a plain box (pages
+# put a picture in front of it).
+wide, tight = [], []
+for width, seen in ((700, wide), (300, tight)):
+    text = Gtk.Label(label="word " * 20, wrap=True, xalign=0)
+    entry = Gtk.Entry(width_chars=20)
+    row = Row("title", suffix=Gtk.Button())
+    fold = Fold(text, entry)
+    test = Gtk.Window(child=Gtk.Box(), default_width=width, default_height=300)
+    test.get_child().append(fold)
+    test.present()
+    spin(0.4)
+    ok, at = entry.compute_bounds(fold)
+    ok, words = text.compute_bounds(fold)
+    seen += [at.get_x() >= words.get_x() + words.get_width(),
+             at.get_y() >= words.get_y() + words.get_height(),
+             at.get_x() + at.get_width() <= fold.get_width()]
+    least = [w.measure(Gtk.Orientation.HORIZONTAL, -1)[0] for w in (fold, text, entry)]
+    seen.append(least[0] == max(least[1:]))
+    test.destroy()
+r["fold_wide"], r["fold_tight"] = wide, tight
+r["button_row_is_a_box"] = isinstance(row.get_child(), Gtk.Box)
 
 r["history_groups"] = len(win.history.groups())  # before the settings change below
 win.settings.set("behavior.start_page", "last")

@@ -84,6 +84,7 @@ SHAPES = {
     "command": ('<rect x="3" y="5" width="18" height="14" rx="2"/>'
                 '<path d="M7 10l3 2-3 2M12 15h5"/>'),
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    "search": '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>',
 }
 
 SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '

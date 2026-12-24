@@ -44,7 +44,8 @@ class Page:
         self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._box.add_css_class("sh-page")
         self.widget = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
-        self.widget.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        # Sideways too: else the widest row would keep the whole window from narrowing.
+        self.widget.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self._box.append(self._hero())
         self.widget.set_child(Clamp(self._box))
         self.build()
