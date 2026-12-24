@@ -550,7 +550,7 @@ def test_stale_read_keeps_a_move_in_flight(conf):
     assert pairs[0][1] == pairs[1][0]  # A->B, B->C: a chain, nothing lost
 
 
-RAMA = b"/usr/bin/qs\0-p\0/home/u/.local/share/rama/shell\0--no-color\0"
+RAMA = b"/usr/bin/qs\0-p\0/srv/u/.local/share/rama/shell\0--no-color\0"
 
 
 def test_restart_beside_rama_stops_the_one_panel(tmp_path, conf, monkeypatch):

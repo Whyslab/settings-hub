@@ -1,4 +1,4 @@
-"""«Рама» (Quickshell shell, ~/Projects/rama): all of her variables.
+"""Rama (Quickshell shell, ~/Projects/rama): all of her variables.
 
 What can be set is described by the shell itself, in settings-schema.json next
 to her QML (~/.local/share/rama/shell/): key, kind (bool, int, float, color,
@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import strings
 from ..sysutil import write_atomic
 
 BACKEND = "rama"  # History backend name
@@ -234,24 +235,24 @@ class Backend:
         """The value as it is stored, or ValueError."""
         if item.kind == "bool":
             if not isinstance(value, bool):
-                raise ValueError(f"{item.key}: нужно да или нет")
+                raise ValueError(strings.RAMA_NEEDS_BOOL.format(name=item.key))
             return value
         if item.kind in ("int", "float"):
             if isinstance(value, bool) or not isinstance(value, (int, float)) \
                     or not math.isfinite(value):
-                raise ValueError(f"{item.title}: нужно число")
+                raise ValueError(strings.RAMA_NEEDS_NUMBER.format(name=item.title))
             if item.lo is not None and value < item.lo:
-                raise ValueError(f"{item.title}: не меньше {item.lo:g}")
+                raise ValueError(strings.RAMA_TOO_LOW.format(name=item.title, limit=item.lo))
             if item.hi is not None and value > item.hi:
-                raise ValueError(f"{item.title}: не больше {item.hi:g}")
+                raise ValueError(strings.RAMA_TOO_HIGH.format(name=item.title, limit=item.hi))
             return js_round(value) if item.kind == "int" else round(float(value), 4)
         if item.kind == "choice":
             if not any(value == c for c, _ in item.choices):
-                raise ValueError(f"{item.title}: нет такого варианта")
+                raise ValueError(strings.RAMA_NO_CHOICE.format(name=item.title))
             return value
         text = str(value or "").strip()
         if text and not COLOR.match(text):
-            raise ValueError(f"{item.title}: цвет пишется как #rrggbb")
+            raise ValueError(strings.RAMA_NEEDS_COLOR.format(name=item.title))
         return text.lower()
 
     def write(self, changes: dict[str, Any]) -> None:
@@ -285,15 +286,15 @@ class Backend:
         """Start (or end) moving the desk widgets: `rama ipc call desk edit`."""
         cmd = rama_command()
         if not cmd:
-            raise RuntimeError("rama не установлена")
+            raise RuntimeError(strings.RAMA_NO_COMMAND)
         try:
             r = subprocess.run([cmd, "ipc", "call", "desk", "edit"], capture_output=True,
                                text=True, timeout=10)
         except subprocess.TimeoutExpired:
-            raise RuntimeError("«Рама» не ответила за 10 секунд") from None
+            raise RuntimeError(strings.RAMA_NO_ANSWER) from None
         said = (r.stdout + r.stderr).strip()
         if "No running instances" in said:
-            raise RuntimeError("«Рама» не запущена")
+            raise RuntimeError(strings.RAMA_NOT_RUNNING)
         # an old shell without the target: qs prints this and exits with 0
         if r.returncode != 0 or "not found" in said.lower():
             raise RuntimeError(said or f"rama: {r.returncode}")

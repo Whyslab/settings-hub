@@ -135,7 +135,7 @@ class Info:
     values: dict[str, Any] = field(default_factory=dict)  # config keys, defaults filled in
     stored: int | None = None
     apps: list[str] = field(default_factory=list)  # senders of stored notifications
-    rama: bool = False  # «Рама» takes the notifications (position etc. are HyprPanel's)
+    rama: bool = False  # Rama takes the notifications (position etc. are HyprPanel's)
 
 
 class Backend:
@@ -279,7 +279,7 @@ class Backend:
     def probe(self, with_dnd: bool = True) -> Info:
         info = Info(values=self.values())
         if rama.owner(self.run) == "rama":
-            # «Рама» takes the notifications: everything below is hers.
+            # Rama takes the notifications: everything below is hers.
             info.rama = True
             if with_dnd:
                 info.dnd, info.dnd_read = self.read_dnd(), True

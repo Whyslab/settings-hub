@@ -1,4 +1,4 @@
-"""The «Рама» page: every variable of the shell.
+"""The Rama page: every variable of the shell.
 
 What is shown comes from the shell's own description (settings-schema.json,
 backends.rama_look): switches, numbers, colors and choices, in her groups. Values go to

@@ -308,23 +308,35 @@ cat >"$tmp/bus.conf" <<BUS
 </busconfig>
 BUS
 
+# Several shots may run at once: a number taken in between makes Xvfb exit, so
+# the next one is tried. "Ready" is our own Xvfb answering, not a socket file.
 display=99
-while [ -e "/tmp/.X$display-lock" ] || [ -e "/tmp/.X11-unix/X$display" ]; do
+xvfb_pid=""
+trap 'kill "$xvfb_pid" 2>/dev/null; wait "$xvfb_pid" 2>/dev/null; echo "$tmp"' EXIT
+while [ "$display" -lt 200 ]; do
+    if [ -e "/tmp/.X$display-lock" ] || [ -e "/tmp/.X11-unix/X$display" ]; then
+        display=$((display + 1))
+        continue
+    fi
+    Xvfb ":$display" -screen 0 "${SHOT_SIZE:-1040x660}x24" -nolisten tcp >"$tmp/xvfb.log" 2>&1 &
+    xvfb_pid=$!
+    i=0
+    while kill -0 "$xvfb_pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+        [ "$(tr -d ' ' 2>/dev/null <"/tmp/.X$display-lock")" = "$xvfb_pid" ] &&
+            [ -e "/tmp/.X11-unix/X$display" ] && break 2
+        sleep 0.1
+        i=$((i + 1))
+    done
+    kill "$xvfb_pid" 2>/dev/null || true
+    wait "$xvfb_pid" 2>/dev/null || true
     display=$((display + 1))
 done
-Xvfb ":$display" -screen 0 "${SHOT_SIZE:-1040x660}x24" -nolisten tcp >"$tmp/xvfb.log" 2>&1 &
-xvfb_pid=$!
-trap 'kill "$xvfb_pid" 2>/dev/null; wait "$xvfb_pid" 2>/dev/null; echo "$tmp"' EXIT
-i=0
-while [ ! -e "/tmp/.X11-unix/X$display" ] && [ "$i" -lt 50 ]; do
-    sleep 0.1
-    i=$((i + 1))
-done
-kill -0 "$xvfb_pid" 2>/dev/null || { echo "Xvfb :$display did not start" >&2; exit 1; }
+[ "$display" -lt 200 ] || { echo "Xvfb did not start" >&2; exit 1; }
 
-# Xvfb has no DRI3; GTK's default renderer then sometimes presents a black
-# first frame. The GL renderer is reliable there. (Only for this tool.)
-renderer=${GSK_RENDERER:-gl}
+# Xvfb has no DRI3. GTK's default renderer then sometimes presents a black first
+# frame, and software GL can lag seconds behind: the home tiles were photographed
+# empty, with their answers already in. Cairo draws both at once. (Only for this tool.)
+renderer=${GSK_RENDERER:-cairo}
 
 scheme_arg=""
 [ -n "$scheme" ] && scheme_arg="--color-scheme=$scheme"
