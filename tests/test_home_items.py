@@ -218,3 +218,13 @@ def test_every_page_has_a_line_icon():
     shapes = set(re.findall(r'^    "([a-z-]+)":', text, re.M))
     assert {p.id for p in registry.PAGES} <= shapes
     assert {"command", "edit"} <= shapes
+
+
+def test_theme_names_are_cut_to_one_word_only_when_it_says_which():
+    pytest.importorskip("gi")
+    from settings_hub.home_tiles import short_names
+
+    assert short_names({"a": "Catppuccin Mocha", "b": "Nord"}) == {"a": "Catppuccin", "b": "Nord"}
+    assert short_names({"a": "Catppuccin Mocha", "b": "Catppuccin Latte", "c": "Rose Pine"}) == {
+        "a": "Catppuccin Mocha", "b": "Catppuccin Latte", "c": "Rose"}
+    assert short_names({"a": ""}) == {"a": ""}

@@ -84,6 +84,10 @@ SHAPES = {
     "command": ('<rect x="3" y="5" width="18" height="14" rx="2"/>'
                 '<path d="M7 10l3 2-3 2M12 15h5"/>'),
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    "work": ('<rect x="3" y="8" width="18" height="11" rx="2"/>'
+             '<path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3 13h18"/>'),
+    "travel": '<path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.2 6.5 11 6.5 11z"/>'
+              '<circle cx="12" cy="10" r="2.3"/>',
     "search": '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>',
 }
 

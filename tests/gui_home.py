@@ -23,6 +23,9 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 from settings_hub import registry  # noqa: E402
+from settings_hub.backends import audio as aud  # noqa: E402
+from settings_hub.backends import network as net  # noqa: E402
+from settings_hub.backends import power as pw  # noqa: E402
 from settings_hub.controllers import attention  # noqa: E402
 from settings_hub.history import History  # noqa: E402
 from settings_hub.home import HOME, TILE_PAGES, Seg  # noqa: E402
@@ -155,6 +158,61 @@ spin(0.8)
 home.edit(False)
 spin(0.5)
 r["columns"].append(home.columns)
+
+# Sound, network, brightness: what is shown for what was read, and that only a
+# person's move or click reaches the controller.
+class Log:
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        return lambda *args: self.calls.append([name, *args])
+
+
+sound = home.all_tiles["sound"]
+keep_ctl, sound.controller = sound.controller, Log()
+speakers = aud.Device("spk", "G435 Wireless Gaming Headset Analog Stereo", 40, False)
+mic = aud.Device("mic", "Mic", 70, True)
+sound.show_audio(aud.Audio([speakers], [mic], "spk", "mic"))
+on = {k: b.get_active() for k, b in sound.heard.buttons.items()}
+r["sound_shown"] = [sound.value.get_label(), sound.device.get_label(), on,
+                    sound.sub.get_visible(), sound.scale.get_value()]
+r["sound_quiet"] = list(sound.controller.calls)
+sound.heard.buttons["source"].set_active(True)
+sound.heard.buttons["sink"].set_active(False)
+sound.scale.set_value(55)
+sound.scale.settle()
+r["sound_calls"] = list(sound.controller.calls)
+speakers = aud.Device("spk", "G435", 40, True)
+sound.show_audio(aud.Audio([speakers], [], "spk", ""))
+r["sound_muted"] = [sound.sub.get_visible(), sound.sub.get_label(),
+                    sound.heard.buttons["source"].get_sensitive()]
+sound.show_audio(aud.Audio())
+r["sound_none"] = [sound.scale.get_sensitive(), sound.sub.get_visible(),
+                   sound.heard.buttons["sink"].get_sensitive()]
+sound.controller = keep_ctl
+
+power = home.all_tiles["power"]
+keep_ctl, power.controller = power.controller, Log()
+power.show_power(pw.Power(charge=31, status="Charging", brightness=50))
+power.show_brightness(50)
+r["power_shown"] = [power.light.get_label(), power.scale.get_value(),
+                    power.scale.get_sensitive(), list(power.controller.calls)]
+power.scale.set_value(0)  # never quite dark
+power.scale.settle()
+r["power_calls"] = list(power.controller.calls)
+power.show_power(pw.Power(charge=None, brightness=None))
+r["power_none"] = [power.scale.get_sensitive(), power.light.get_label()]
+power.controller = keep_ctl
+
+network = home.all_tiles["network"]
+network.show_network(net.Network(wifi_on=True, wifi=[net.Wifi("Long name 9585", 72, "WPA2", True)],
+                                 bluetooth_on=False))
+r["net_on"] = [network.wifi_label.get_label(), network.wifi_about.get_label(),
+               network.bt_label.get_label()]
+network.show_network(net.Network(wifi_on=False, bluetooth_on=True))
+r["net_off"] = [network.wifi_label.get_label(), network.wifi_about.get_label(),
+                network.bt_label.get_label()]
 
 # The screen tile's own two switches, fed as its controller feeds them.
 tile = win.home.all_tiles["screen-sleep"]

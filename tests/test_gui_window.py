@@ -78,6 +78,19 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
     tiles = {"current": "home", "child": "home", "sidebar": False, "title": False}
     assert r["open"] == tiles  # the default start page is the tiles
     assert r["focus_on_first_tile"] is True
+    assert r["sound_shown"] == ["40\u00a0%", "G435 Wireless Gaming Headset Analog Stereo",
+                                {"sink": True, "source": False}, False, 40]
+    assert r["sound_quiet"] == [], "showing what was read must change nothing"
+    assert r["sound_calls"] == [["set_mute", "source", "mic", False],
+                                ["set_mute", "sink", "spk", True],
+                                ["volume_moved", "sink", 55], ["commit_volume", "sink"]]
+    assert r["sound_muted"] == [True, strings.AUDIO_MUTE, False]
+    assert r["sound_none"] == [False, False, False]
+    assert r["power_shown"] == ["Яркость 50\u00a0%", 50, True, []]
+    assert r["power_calls"] == [["brightness_moved", 1], ["commit_brightness"]]
+    assert r["power_none"] == [False, strings.HOME_BRIGHTNESS_NONE]
+    assert r["net_on"] == ["Long name 9585", "Wi-Fi, сигнал 72\u00a0%", strings.HOME_RADIO_OFF]
+    assert r["net_off"] == [strings.HOME_RADIO_OFF, strings.NET_WIFI, strings.HOME_BT_NOTHING]
     assert r["tiles"] == r["tile_pages"]
     assert r["first_row_is_home"] is True
     # Typing on the tiles: the sidebar's search takes the text and shows results.
