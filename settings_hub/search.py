@@ -6,13 +6,15 @@ finds the same as the Russian word for "sleep" typed with the Russian layout.
 
 When nothing matches that way, a second, loose pass looks again (_loose_score):
 "how to", "turn on" and the like are dropped, word endings do not count, and the
-words may be spread over a row and its page ("wifi password"). It never changes what
-an exact query finds.
+words may be spread over a row and its page ("wifi password"). If that finds nothing
+either, one slip per word is forgiven ("bluetoth"). Neither changes what an exact
+query finds.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import registry, strings
@@ -58,6 +60,7 @@ class _Entry:
 
 STEM_MIN = 4  # a longer word is not cut shorter than this; one this long loses a letter
 LOOSE_MIN_WORD = 3
+TYPO_MIN = 5  # one slip is forgiven in stems at least this long
 ABOUT_MIN_WORD = 4  # "how", "what", "and" in a page's description match nothing
 
 
@@ -128,14 +131,37 @@ def _loose_words(query: str) -> list[str]:
             if len(w) >= LOOSE_MIN_WORD and w not in strings.SEARCH_FILLER]
 
 
-def _loose_score(entry: _Entry, page: _Entry, stems: list[str]) -> int:
+def _starts(stem: str, word: str) -> bool:
+    return word.startswith(stem)
+
+
+def _one_slip(stem: str, word: str) -> bool:
+    """word starts with stem but for one wrong, extra, missing or swapped letter."""
+    if word.startswith(stem):
+        return True
+    if len(stem) < TYPO_MIN or stem[0] != word[:1]:
+        return False
+    at = 0
+    while at < min(len(stem), len(word)) and stem[at] == word[at]:
+        at += 1
+    typed, there = stem[at:], word[at:]
+    if not there:  # the word itself is shorter: only one extra letter at the end
+        return len(typed) == 1
+    return (there.startswith(typed[1:])  # an extra letter
+            or there[1:].startswith(typed)  # a missing one
+            or there[1:].startswith(typed[1:])  # a wrong one
+            or len(typed) > 1 and there.startswith(typed[1] + typed[0] + typed[2:]))  # swapped
+
+
+def _loose_score(entry: _Entry, page: _Entry, stems: list[str],
+                 same: Callable[[str, str], bool] = _starts) -> int:
     """0 means no match. A row may borrow words from its page, but needs one of its own."""
     def points(e: _Entry, stem: str) -> int:
-        if any(w.startswith(stem) for w in e.title.split()):
+        if any(same(stem, w) for w in e.title.split()):
             return 30
-        if any(w.startswith(stem) for k in e.keywords for w in k.split()):
+        if any(same(stem, w) for k in e.keywords for w in k.split()):
             return 25
-        return 15 if any(w.startswith(stem) for w in e.about) else 0
+        return 15 if any(same(stem, w) for w in e.about) else 0
 
     own = [points(entry, s) for s in stems]
     if not any(own):
@@ -167,8 +193,9 @@ class Index:
         if not best:
             loose = [(words, penalty) for query, penalty in variants
                      if (words := _loose_words(query))]
-            best = self._best(loose, lambda entry, words: _loose_score(
-                entry, self._pages[entry.page_id], words))
+            for same in (_starts, _one_slip):
+                best = best or self._best(loose, lambda entry, words, same=same: _loose_score(
+                    entry, self._pages[entry.page_id], words, same))
         ranked = sorted(best.values(), key=lambda se: (-se[0], se[1].order, se[1].row_id or ""))
         results = []
         for score, entry in ranked[:limit]:

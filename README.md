@@ -298,6 +298,14 @@ window's own file, `~/.config/hypr/settings-hub.conf`
   neutral) and "Stay awake".
   Typing in its search field hands the text to the sidebar, which appears with
   the results.
+- Over the tiles, only when something needs a look (`controllers/attention.py`): a
+  backup that failed or is late, a disk nearly full, failed services, the firewall
+  off, a reboot waiting after a kernel update, no full upgrade for 30 days. A click
+  opens the row. Read locally, without the network; "What needs attention" on the
+  General page turns it off. A window (or a text size) too narrow for four columns
+  gets two.
+- Search forgives one wrong, missing, extra or swapped letter in a word of five
+  letters or more, only when nothing matches exactly.
 - The pencil next to the search opens the home editor (`home_edit.py`; Esc or
   "Done" goes back): which big tiles are shown and in what order (a tile turned
   off becomes a small page button), pinned rows (any row the search finds; an

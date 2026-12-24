@@ -146,7 +146,7 @@ class Group(Gtk.Box):
             self.toggle.add_css_class("sh-open")
         else:
             self.toggle.remove_css_class("sh-open")
-        self.toggle.update_state([Gtk.AccessibleState.EXPANDED], [on])
+        self.toggle.update_state([Gtk.AccessibleState.EXPANDED], [int(on)])
 
     def add(self, row: Row, on_activate=None) -> Row:
         self.list.append(row)

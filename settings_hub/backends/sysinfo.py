@@ -112,7 +112,7 @@ def _hyprland() -> str:
     return ""
 
 
-def _failed_units() -> list[str]:
+def failed_units() -> list[str]:
     out: list[str] = []
     for scope in ([], ["--user"]):
         text = _run(["systemctl", *scope, "--failed", "--no-legend", "--plain"])
@@ -171,6 +171,6 @@ def probe() -> Info:
         uptime_s=_uptime(),
         memory=_memory(),
         temperature_c=_temperature(),
-        failed_units=_failed_units(),
+        failed_units=failed_units(),
         updates=_updates(),
     )

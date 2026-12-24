@@ -24,7 +24,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_DIRS", str(tmp_path / "etc"))
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "Hyprland")
     monkeypatch.setenv("LANG", "ru_RU.UTF-8")
-    monkeypatch.delenv("LC_MESSAGES", raising=False)
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):  # each outranks LANG
+        monkeypatch.delenv(name, raising=False)
     apps = system / "applications"
     desktop(apps, "firefox.desktop",
             "Name=Firefox\nExec=firefox %u\nMimeType=x-scheme-handler/https;"
