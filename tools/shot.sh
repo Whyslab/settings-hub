@@ -312,7 +312,7 @@ BUS
 # the next one is tried. "Ready" is our own Xvfb answering, not a socket file.
 display=99
 xvfb_pid=""
-trap 'kill "$xvfb_pid" 2>/dev/null; wait "$xvfb_pid" 2>/dev/null; echo "$tmp"' EXIT
+trap 'kill "$xvfb_pid" 2>/dev/null || true; wait "$xvfb_pid" 2>/dev/null || true; echo "$tmp"' EXIT
 while [ "$display" -lt 200 ]; do
     if [ -e "/tmp/.X$display-lock" ] || [ -e "/tmp/.X11-unix/X$display" ]; then
         display=$((display + 1))

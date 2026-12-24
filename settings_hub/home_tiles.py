@@ -201,6 +201,9 @@ class ScreenTile(Tile):
         self.quick.set_sensitive(False)
         self.controller = ss_ctl.Controller(self.backend, self.ctx.history, self,
                                             settings=self.ctx.settings)
+        # Left open for an hour, the tile follows the schedule like the page does.
+        self.connect("map", lambda *_: self.controller.shown_again())
+        self.connect("unmap", lambda *_: self.controller.set_visible(False))
 
     def refresh(self) -> None:
         self.controller.refresh()
@@ -222,7 +225,8 @@ class ScreenTile(Tile):
         on = {name for name, state in (("night", warm), ("awake", self.awake)) if state}
         self.quick.show(on)  # unlocks both; one that is not known yet is locked again
         self.quick.buttons["night"].set_sensitive(warm is not None)
-        self.quick.buttons["awake"].set_sensitive(self.awake is not None)
+        self.quick.buttons["awake"].set_sensitive(
+            self.awake is not None and ss_backend.CAFFEINE_KEY not in self.controller.pending)
         self.quick.set_sensitive(self.ok_state)
 
     def _show_numbers(self) -> None:

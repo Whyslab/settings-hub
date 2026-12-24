@@ -56,7 +56,7 @@ class _Entry:
     about: tuple[str, ...] = ()  # words of the line under a page's title, normalised
 
 
-STEM_MIN = 4  # a stem is not cut shorter than this
+STEM_MIN = 4  # a longer word is not cut shorter than this; one this long loses a letter
 LOOSE_MIN_WORD = 3
 ABOUT_MIN_WORD = 4  # "how", "what", "and" in a page's description match nothing
 
@@ -114,6 +114,8 @@ def _score(entry: _Entry, query: str) -> int:
 
 
 def _stem(word: str) -> str:
+    if len(word) == STEM_MIN and word[-1] in strings.SEARCH_ENDINGS:
+        return word[:-1]
     while len(word) > STEM_MIN and word[-1] in strings.SEARCH_ENDINGS:
         word = word[:-1]
     return word
@@ -121,7 +123,8 @@ def _stem(word: str) -> str:
 
 def _loose_words(query: str) -> list[str]:
     """The query's telling words, without their endings."""
-    return [_stem(w) for w in query.split()
+    words = (w.strip(".-") for w in re.findall(r"[\w.-]+", query))
+    return [_stem(w) for w in words
             if len(w) >= LOOSE_MIN_WORD and w not in strings.SEARCH_FILLER]
 
 

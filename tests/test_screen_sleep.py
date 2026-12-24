@@ -266,6 +266,30 @@ def test_warm_light_on_by_day_is_warm_at_once(world, monkeypatch, override, targ
     assert f"hyprctl hyprsunset temperature {expected}" in world.calls_of("hyprctl")
 
 
+def test_warm_light_on_keeps_the_schedule_when_only_the_screen_is_off_it(world, monkeypatch):
+    (world.root / "temperature").write_text("6500\n")
+    c, _view, _t = page(world)  # no override, yet neutral: hyprsunset was restarted
+    at(world, monkeypatch, 5000)
+    c.warm_light(True)
+    world.loop.pump()
+    assert world.cfg()["night"]["manual_override"] is False
+    assert "hyprctl hyprsunset temperature 5000" in world.calls_of("hyprctl")
+    assert len(world.history.groups()) == 1
+
+
+def test_shown_again_takes_what_another_view_changed_a_moment_ago(world):
+    c, view, _t = page(world)
+    c.off_now()
+    world.loop.pump()
+    (world.root / "temperature").write_text("3000\n")  # the page moved it since
+    c.refresh()
+    world.loop.pump()
+    assert view.values["night.current_temp"] == 6500  # the guard, while it stays on screen
+    c.shown_again()
+    world.loop.pump()
+    assert view.values["night.current_temp"] == 3000
+
+
 def test_warm_light_does_nothing_when_already_so_or_unknown(world):
     c, _view, _t = page(world)
     before = world.cfg()

@@ -94,6 +94,7 @@ told: list = []
 
 class FakeController:
     warm = True
+    pending: dict = {}
 
     def is_warm(self):
         return self.warm
@@ -115,11 +116,16 @@ r["quick_awake_off"] = quick["awake"].get_sensitive() and not quick["awake"].get
 quick["night"].set_active(False)  # a click
 quick["awake"].set_active(True)
 r["quick_told"] = told
+tile.controller.pending = {"caffeine": 1}
+tile.show("night.current_temp", 6500)  # an unrelated update while "awake" is being switched
+r["quick_awake_stays_locked"] = not quick["awake"].get_sensitive()
+r["tile_rereads"] = real._visible
 tile.controller, tile.ok_state = real, False
 
 win.show_page("sound")
 spin(0.3)
 r["page"] = snapshot()
+r["tile_rereads_hidden"] = real._visible
 spin(1.0)  # pactl (a stub) answers; the heading says what plays now
 r["sound_summary"] = (win._page("sound").hero_summary.get_label()
                       if win._page("sound").hero_summary.get_visible() else "")

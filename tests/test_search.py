@@ -71,6 +71,8 @@ LOOSE = [  # what a person types -> a page that must be among the first three
     ("сменить язык", "datetime"), ("обновление системы", "updates"),
     ("анимация закрытия", "animations"), ("горячие клавиши", "binds"), ("hotkey", "binds"),
     ("экономия батареи", "power"), ("яркость экрана", "power"), ("поменять обои", "wallpaper"),
+    ("wifi password", "network"), ("как поменять обои?", "wallpaper"),
+    ("Мой пароль!", "lockscreen"), ("как сделать темную тему", "themes"),
     ("включить ssh", "security"), ("rfr drk.xbnm ,k.nep", "network"),  # the wrong layout
 ]
 

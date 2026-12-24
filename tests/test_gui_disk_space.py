@@ -80,4 +80,4 @@ def test_disk_space_part(tmp_path, xvfb):  # noqa: F811
     assert r["status_after"] == "Корзина очищена"
     assert r["recounted_on_show"] == 0 and r["recounted_on_click"] >= 1
     assert r["low_hint"].startswith("Почти заполнен") and r["low_marked"]
-    assert r["low_value"] == "95%"
+    assert r["low_value"] == "95\u00a0%"

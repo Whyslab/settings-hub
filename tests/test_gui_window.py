@@ -93,6 +93,8 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
     assert r["quick_before_known"] is False
     assert r["quick_night_on"] is True and r["quick_awake_unknown_locked"] is True
     assert r["quick_awake_off"] is True
+    assert r["quick_awake_stays_locked"] is True
+    assert r["tile_rereads"] is True and r["tile_rereads_hidden"] is False
     assert r["quick_told"] == [["night", False], ["awake", True]]
     assert r["up_from_first"] == {"current": "screen-sleep", "child": "screen-sleep",
                                   "sidebar": True, "title": True}
