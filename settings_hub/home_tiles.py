@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 THEME_SWATCHES = 4
 MODE_ICONS = {"work": "work", "game": "game-binds", "night": "screen-sleep", "travel": "travel"}
 CLICK_LOCK_S = 5  # a picked button waits for the refresh, at most this long
-SWATCH_W, SWATCH_H = 60, 74  # the smallest; they share the tile's width and height
+SWATCH_W, SWATCH_H = 60, 64  # the smallest; they share the tile's width and height
 
 def backend(ctx, name: str, make, register=None):
     """The window's backend of this name, made (and registered) if it has none."""
@@ -47,15 +47,6 @@ def backend(ctx, name: str, make, register=None):
             register(ctx.history, found)
         ctx.backends[name] = found
     return found
-
-
-def short_names(names: dict[str, str]) -> dict[str, str]:
-    """The first word where it says which one it is: "Catppuccin Mocha" does not fit
-    under its picture, and "Catppuccin Moc..." says no more than "Catppuccin"."""
-    first = {key: (name.split() or [name])[0] for key, name in names.items()}
-    heads = list(first.values())
-    return {key: first[key] if heads.count(first[key]) == 1 else name
-            for key, name in names.items()}
 
 
 class Seg(Gtk.Box):
@@ -153,6 +144,11 @@ class Level(Gtk.Scale):
             self.set_value(min(100, percent))
         finally:
             self._quiet = False
+
+    @property
+    def moving(self) -> bool:
+        """A person is moving it: a value read meanwhile is already old."""
+        return bool(self._source)
 
     def _moved(self, _scale) -> None:
         if self._quiet:
@@ -261,6 +257,7 @@ class ScreenTile(Tile):
             band = Gtk.Box()  # the screen getting darker, step by step
             band.add_css_class("sh-step")
             band.add_css_class(f"sh-step-{step}")
+            band.add_css_class("sh-step-off")  # until the minutes are known
             self.bands[step] = band
             box.append(band)
             value = Gtk.Label(label="—", xalign=0)
@@ -317,7 +314,7 @@ class ScreenTile(Tile):
     def _show_numbers(self) -> None:
         for step, label in self.numbers.items():
             value = self.values.get(f"idle.{self.profile}.{step}")
-            if value is not None and not value["enabled"]:
+            if value is None or not value["enabled"]:
                 self.bands[step].add_css_class("sh-step-off")
             else:
                 self.bands[step].remove_css_class("sh-step-off")
@@ -434,6 +431,9 @@ class SoundTile(Tile):
         self.current = {kind: next((d for d in audio.devices(kind)
                                     if d.name == audio.default(kind)), None)
                         for kind in ("sink", "source")}
+        source = self.current["source"]
+        if source is not None and source.monitor:
+            self.current["source"] = None  # no microphone: what the speakers play, repeated
         self.heard.set_sensitive(True)
         self.heard.show({kind for kind, d in self.current.items()
                          if d is not None and not d.mute})
@@ -446,7 +446,8 @@ class SoundTile(Tile):
             self.value.set_label("—")
             self.device.set_label(strings.HOME_NO_SOUND)
             return
-        self._show_percent(device.volume)
+        if not self.scale.moving:
+            self._show_percent(device.volume)
         self.device.set_label(device.description)
         self.device.set_tooltip_text(device.description)
 
@@ -664,7 +665,8 @@ class ThemesTile(Tile):
     def build(self) -> None:
         self.backend = backend(self.ctx, th.BACKEND, th.Backend, th.register)
         self.set_sub(strings.HOME_THEMES_HINT)
-        self.row = Gtk.Box(spacing=10, homogeneous=True, vexpand=True)
+        self.row = Gtk.Grid(column_spacing=10, row_spacing=6, column_homogeneous=True,
+                            vexpand=True)  # pictures, names below: all pictures one height
         self.append(self.row)
         self.swatches: list[tuple[str, Gtk.ToggleButton]] = []
         self._quiet = False
@@ -695,8 +697,7 @@ class ThemesTile(Tile):
             while (child := self.row.get_first_child()) is not None:
                 self.row.remove(child)
             self.swatches = []
-            names = short_names({t.id: t.name for t in shown})
-            for theme in shown:
+            for column, theme in enumerate(shown):
                 area = Gtk.DrawingArea(content_width=SWATCH_W, content_height=SWATCH_H,
                                        hexpand=True, vexpand=True)
                 area.set_draw_func(lambda _a, cr, w, h, t=theme: draw_preview(cr, w, h, t))
@@ -707,12 +708,14 @@ class ThemesTile(Tile):
                 button.set_tooltip_text(theme.name)
                 button.update_property([Gtk.AccessibleProperty.LABEL], [theme.name])
                 button.connect("toggled", self._clicked, theme.id)
-                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-                card.append(button)
-                name = self.dim(names[theme.id])
+                self.row.attach(button, column, 0, 1, 1)
+                name = self.dim(theme.name)
                 name.set_xalign(0.5)
-                card.append(name)
-                self.row.append(card)
+                name.set_justify(Gtk.Justification.CENTER)
+                name.set_wrap(True)  # whole names: their second word tells them apart
+                name.set_lines(2)
+                name.set_valign(Gtk.Align.START)
+                self.row.attach(name, column, 1, 1, 1)
                 self.swatches.append((theme.id, button))
         self._quiet = True
         try:

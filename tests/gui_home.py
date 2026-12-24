@@ -181,12 +181,18 @@ r["sound_quiet"] = list(sound.controller.calls)
 sound.heard.buttons["source"].set_active(True)
 sound.heard.buttons["sink"].set_active(False)
 sound.scale.set_value(55)
-sound.scale.settle()
+sound.show_audio(aud.Audio([speakers], [mic], "spk", "mic"))  # an older answer, mid-drag
+r["sound_mid_drag"] = [sound.scale.get_value(), sound.value.get_label()]
+spin(1.0)  # let go: it settles on its own
 r["sound_calls"] = list(sound.controller.calls)
 speakers = aud.Device("spk", "G435", 40, True)
 sound.show_audio(aud.Audio([speakers], [], "spk", ""))
 r["sound_muted"] = [sound.sub.get_visible(), sound.sub.get_label(),
                     sound.heard.buttons["source"].get_sensitive()]
+repeat = aud.Device("spk.monitor", "Monitor", 100, False, monitor=True)
+sound.show_audio(aud.Audio([speakers], [repeat], "spk", "spk.monitor"))
+source = sound.heard.buttons["source"]
+r["sound_monitor"] = [source.get_active(), source.get_sensitive()]
 sound.show_audio(aud.Audio())
 r["sound_none"] = [sound.scale.get_sensitive(), sound.sub.get_visible(),
                    sound.heard.buttons["sink"].get_sensitive()]
@@ -237,6 +243,10 @@ class FakeController:
 real, tile.controller, tile.ok_state = tile.controller, FakeController(), True
 tile.show("night.current_temp", 4000)
 quick = tile.quick.buttons
+off = [tile.bands[s].has_css_class("sh-step-off") for s in tile.STEPS]
+for step, enabled in (("dim", True), ("lock", False)):
+    tile.show(f"idle.{tile.profile}.{step}", {"enabled": enabled, "minutes": 5})
+r["bands_off"] = [off, [tile.bands[s].has_css_class("sh-step-off") for s in tile.STEPS]]
 r["quick_night_on"] = quick["night"].get_active() and quick["night"].get_sensitive()
 r["quick_awake_unknown_locked"] = not quick["awake"].get_sensitive()
 tile.show("caffeine", False)

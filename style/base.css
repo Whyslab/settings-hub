@@ -971,6 +971,10 @@ button.sh-tile-head:hover .sh-tile-title {
   background-color: color-mix(in srgb, var(--sh-accent) 34%, var(--sh-card));
 }
 
+.sh-tile .sh-seg button:checked:disabled {
+  color: var(--sh-fg-dim);
+}
+
 .sh-line {
   font-size: 1.091rem; /* 16px at 11 pt */
   font-weight: 600;

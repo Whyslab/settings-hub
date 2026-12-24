@@ -85,6 +85,9 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
                                 ["set_mute", "sink", "spk", True],
                                 ["volume_moved", "sink", 55], ["commit_volume", "sink"]]
     assert r["sound_muted"] == [True, strings.AUDIO_MUTE, False]
+    assert r["sound_mid_drag"] == [55, "55\u00a0%"]
+    assert r["sound_monitor"] == [False, False], "a monitor is not a microphone"
+    assert r["bands_off"] == [[True, True, True], [False, True, True]]
     assert r["sound_none"] == [False, False, False]
     assert r["power_shown"] == ["Яркость 50\u00a0%", 50, True, []]
     assert r["power_calls"] == [["brightness_moved", 1], ["commit_brightness"]]
