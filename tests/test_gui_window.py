@@ -90,6 +90,13 @@ def test_home_tiles_and_the_sidebar_around_them(tmp_path, xvfb):  # noqa: F811
     assert r["click_picked"] == ["a"]
     assert r["click_look_kept"] is True and r["click_locked"] is True
     assert r["click_shown"] is True
+    assert r["attention_shown"] == [True, True]
+    assert r["attention_opened"] == [["backups", "state"]]
+    assert r["attention_same_kept"] is True and r["attention_gone"] is True
+    assert r["attention_off"] is True and r["attention_off_late"] is True
+    assert r["attention_looked"] is True and r["attention_focus_kept"] is True
+    assert r["columns"] == [4, 2, 4, 4] and r["narrow_fits"] is True
+    assert r["focus_kept"] == [True, True]
     assert r["quick_before_known"] is False
     assert r["quick_night_on"] is True and r["quick_awake_unknown_locked"] is True
     assert r["quick_awake_off"] is True

@@ -23,6 +23,7 @@ from gi.repository import GLib, Gtk, Pango  # noqa: E402
 
 from . import home_items, registry, strings  # noqa: E402
 from . import settings as hub_settings  # noqa: E402
+from .controllers import attention  # noqa: E402
 from .home_tiles import (  # noqa: E402,F401 -- tests reach the tiles as home.X
     ModesTile,
     NetworkTile,
@@ -39,8 +40,11 @@ from .widgets.icons import icon, page_icon  # noqa: E402
 HOME = "home"  # the window's id for this screen; not a registry page
 TILE_PAGES = hub_settings.HOME_TILES  # the default order; the setting "home.tiles" picks
 TILE_COLUMNS = 4
+NARROW_COLUMNS = 2  # a window (or a text size) the four do not fit
 WIDE_TILES = {"screen-sleep": 2, "themes": 2}  # columns; the others take one
 SMALL_COLUMNS = 5
+NARROW_SMALL_COLUMNS = 3
+ATTENTION_EVERY_S = 300  # looked at again while the home screen stays open
 RUN_AGAIN_S = 1.0  # a command tile clicked again sooner does not start it twice
 
 # ---- the screen ---------------------------------------------------------------
@@ -73,6 +77,13 @@ class Home:
         header.append(self.entry)
         box.append(header)
 
+        self.attention = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False)
+        self.attention_buttons: list[Gtk.Button] = []
+        self._notes: list[attention.Note] = []
+        self._keyed: dict[tuple, Gtk.Button] = {}  # what makes a rebuilt button the same one
+        self._attention_timer = 0
+        box.append(self.attention)
+
         self.grid = Gtk.Grid(column_spacing=14, row_spacing=12, column_homogeneous=True)
         self.grid.add_css_class("sh-home-tiles")
         self.all_tiles: dict[str, Tile] = {t.page_id: t for t in (
@@ -91,9 +102,19 @@ class Home:
         self.stack.add_named(box, "tiles")
         self.editor = None  # made on the first "Edit" (home_edit.Editor)
         self.widget = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
-        # Sideways too: a window narrower than the tiles scrolls instead of growing.
+        # Sideways too: a window narrower than the tiles gets fewer columns (_fit), and
+        # must be able to get that narrow: without this it could not be made smaller.
         self.widget.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.widget.set_child(self.stack)
+        self.columns = TILE_COLUMNS
+        self._four_need = 0.0  # the width four columns turned out to need
+        self.widget.get_hadjustment().connect("changed", lambda *_: self._fit())
+        look = Gtk.Settings.get_default()
+        if look is not None:  # another text size: the width four need is not known any more
+            for name in ("gtk-font-name", "gtk-xft-dpi"):
+                look.connect(f"notify::{name}", lambda *_: self._try_four())
+        self.widget.connect("map", lambda *_: self._watch(True))
+        self.widget.connect("unmap", lambda *_: self._watch(False))
         self._relayout_queued = False
         self._last_run: dict[tuple[str, str], float] = {}
         self.pin_buttons: dict[str, Gtk.Button] = {}
@@ -106,6 +127,7 @@ class Home:
 
     def _layout(self) -> bool:
         self._relayout_queued = False
+        focus = self._focus_place()
         for widget in [*self.all_tiles.values(), *self._fillers]:
             if widget.get_parent() is self.grid:
                 self.grid.remove(widget)
@@ -116,12 +138,12 @@ class Home:
         col = row = 0
         for tile in self.tiles:
             span = WIDE_TILES.get(tile.page_id, 1)
-            if col + span > TILE_COLUMNS:
+            if col + span > self.columns:
                 self._fill_row(col, row)  # a wide tile that does not fit leaves a hole
                 col, row = 0, row + 1
             self.grid.attach(tile, col, row, span, 1)
             col += span
-        if self.tiles:  # empty cells keep each column a quarter wide
+        if self.tiles:  # empty cells keep the columns equally wide
             self._fill_row(col, row)
         self.grid.set_visible(bool(self.tiles))
         if self._refreshed:  # a tile switched back on shows fresh values, not old ones
@@ -129,10 +151,31 @@ class Home:
                 if tile not in before:
                     tile.refresh()
         self._fill_extra()
+        self._focus_again(focus)
+        self._fit()  # resized while this was waiting
         return False  # also an idle callback: once
 
+    def _focus_place(self) -> Gtk.Widget | tuple | None:
+        """Where the keyboard focus is: a widget of a tile, or the key of a button that
+        is about to be made anew."""
+        root = self.widget.get_root()
+        focus = root.get_focus() if root is not None else None
+        if focus is None:
+            return None
+        if any(focus.is_ancestor(tile) for tile in self.all_tiles.values()):
+            return focus
+        return next((key for key, button in self._keyed.items() if button is focus), None)
+
+    def _forget(self, kind: str) -> None:
+        self._keyed = {k: b for k, b in self._keyed.items() if k[0] != kind}
+
+    def _focus_again(self, place: Gtk.Widget | tuple | None) -> None:
+        widget = self._keyed.get(place) if isinstance(place, tuple) else place
+        if widget is not None and widget.get_root() is not None:
+            widget.grab_focus()
+
     def _fill_row(self, col: int, row: int) -> None:
-        for empty in range(col, TILE_COLUMNS):
+        for empty in range(col, self.columns):
             filler = Gtk.Box()
             self._fillers.append(filler)
             self.grid.attach(filler, empty, row, 1, 1)
@@ -145,11 +188,102 @@ class Home:
         self.extra.append(grid)
         return grid
 
-    @staticmethod
-    def _place(grid: Gtk.Grid, widgets: list[Gtk.Widget]) -> None:
+    @property
+    def small_columns(self) -> int:
+        return SMALL_COLUMNS if self.columns == TILE_COLUMNS else NARROW_SMALL_COLUMNS
+
+    def _queue_layout(self) -> None:
+        if not self._relayout_queued:
+            self._relayout_queued = True
+            GLib.idle_add(self._layout)
+
+    def _fit(self) -> None:
+        """Two columns when four do not fit the window, four again when they do."""
+        adj = self.widget.get_hadjustment()
+        room = adj.get_page_size()
+        if self.editing or self._relayout_queued or room <= 1:
+            return
+        if self.columns == TILE_COLUMNS and adj.get_upper() > room + 1:
+            self._four_need = adj.get_upper()
+            self.columns = NARROW_COLUMNS
+            self._queue_layout()
+        elif self.columns == NARROW_COLUMNS and room >= self._four_need:
+            self._try_four()
+
+    def _try_four(self) -> None:
+        if self.columns != TILE_COLUMNS:
+            self.columns = TILE_COLUMNS  # _fit goes back to two if they still do not fit
+            self._queue_layout()
+
+    # ---- what needs a look -----------------------------------------------------
+
+    def _watch(self, on: bool) -> None:
+        if self._attention_timer:
+            GLib.source_remove(self._attention_timer)
+            self._attention_timer = 0
+        if on:
+            self._attention_timer = GLib.timeout_add_seconds(ATTENTION_EVERY_S, self._look_again)
+
+    def _look_again(self) -> bool:
+        self.look()
+        return True
+
+    def look(self) -> None:
+        if not self.settings.get("behavior.attention"):
+            self.show_attention([])
+            return
+        self.ctx.workers.submit(attention.WORKER,
+                                lambda: attention.collect(attention.sources()),
+                                self._looked, key="look")
+
+    def _looked(self, notes: list[attention.Note] | None, error: BaseException | None) -> None:
+        if error is None and self.settings.get("behavior.attention"):
+            self.show_attention(notes or [])
+
+    def show_attention(self, notes: list[attention.Note]) -> None:
+        if notes == self._notes:
+            return  # the same: keep the focus where it is
+        self._notes = list(notes)
+        focus = self._focus_place()
+        while (child := self.attention.get_first_child()) is not None:
+            self.attention.remove(child)
+        self.attention_buttons = [self._attention_button(n) for n in notes]
+        self._forget("note")
+        for note, button in zip(notes, self.attention_buttons, strict=True):
+            self.attention.append(button)
+            self._keyed["note", note.page_id, note.row_id, note.title] = button
+        self.attention.set_visible(bool(notes))
+        self._focus_again(focus)
+
+    def _attention_button(self, note: attention.Note) -> Gtk.Button:
+        button = Gtk.Button()
+        button.add_css_class("sh-attention")
+        inner = Gtk.Box(spacing=12)
+        inner.append(page_icon(note.page_id, 22))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True,
+                        valign=Gtk.Align.CENTER)
+        title = Gtk.Label(label=note.title, xalign=0, wrap=True)
+        title.add_css_class("sh-attention-title")
+        texts.append(title)
+        if note.detail:
+            detail = Gtk.Label(label=note.detail, xalign=0, wrap=True,
+                               wrap_mode=Pango.WrapMode.WORD_CHAR)
+            detail.add_css_class("sh-dim")
+            detail.add_css_class("sh-small-text")
+            texts.append(detail)
+        inner.append(texts)
+        inner.append(icon("chevron", 14))
+        button.set_child(inner)
+        button.update_property([Gtk.AccessibleProperty.LABEL],
+                               [f"{strings.ATT_TITLE}: {note.title}. {note.detail}"])
+        button.connect("clicked", lambda *_: self.open_page(note.page_id, note.row_id))
+        return button
+
+    def _place(self, grid: Gtk.Grid, widgets: list[Gtk.Widget]) -> None:
+        columns = self.small_columns
         for index, widget in enumerate(widgets):
-            grid.attach(widget, index % SMALL_COLUMNS, index // SMALL_COLUMNS, 1, 1)
-        for empty in range(len(widgets), SMALL_COLUMNS):  # one short row keeps widths
+            grid.attach(widget, index % columns, index // columns, 1, 1)
+        for empty in range(len(widgets), columns):  # one short row keeps widths
             grid.attach(Gtk.Box(), empty, 0, 1, 1)
 
     def _fill_extra(self) -> None:
@@ -158,6 +292,8 @@ class Home:
         self.pin_buttons = {}
         self.pin_switches = {}
         self.command_buttons = []
+        for kind in ("page", "pin", "command"):
+            self._forget(kind)
         pins = home_items.valid_pins(self.settings.get("home.pins"))
         if pins:
             self._place(self._section(strings.HOME_PINS), [self._pin_tile(p) for p in pins])
@@ -180,7 +316,8 @@ class Home:
             button.set_child(inner)
             button.set_tooltip_text(registry.title(page.id))
             button.connect("clicked", lambda *_a, pid=page.id: self.open_page(pid, ""))
-            small.attach(button, index % SMALL_COLUMNS, index // SMALL_COLUMNS, 1, 1)
+            self._keyed["page", page.id] = button
+            small.attach(button, index % self.small_columns, index // self.small_columns, 1, 1)
         self.extra.append(small)
 
     @staticmethod
@@ -217,6 +354,7 @@ class Home:
             button.connect("clicked", lambda *_a, p=pin: self.open_page(p.page_id, p.row_id))
         button.set_child(inner)
         self.pin_buttons[pin.address] = button
+        self._keyed["pin", pin.address] = button
         return button
 
     def _command_tile(self, command: dict) -> Gtk.Button:
@@ -230,6 +368,7 @@ class Home:
         button.set_tooltip_text(strings.HOME_RUN.format(cmd=command["cmd"]))
         button.connect("clicked", lambda *_a, c=command: self.run(c))
         self.command_buttons.append(button)
+        self._keyed["command", command["name"], command["cmd"]] = button
         return button
 
     # ---- changes ---------------------------------------------------------------
@@ -266,12 +405,13 @@ class Home:
 
     def _on_setting(self, key: str, value) -> None:
         if key.startswith("home."):
-            if not self._relayout_queued:  # after the click that changed it has finished
-                self._relayout_queued = True
-                GLib.idle_add(self._layout)
+            self.columns = TILE_COLUMNS  # other tiles, another width: _fit looks again
+            self._queue_layout()  # after the click that changed it has finished
             if self.editor is not None:
                 self.editor.fill_later()
             return
+        if key == "behavior.attention":
+            self.look()
         for switch in self.pin_switches.get(key, []):  # flipped elsewhere, or undone
             switch.set_active(bool(value))
 
@@ -290,12 +430,14 @@ class Home:
         self.stack.set_visible_child_name("edit" if on else "tiles")
         if not on:
             self.edit_button.grab_focus()
+            self._fit()  # the window may have been resized meanwhile
 
     def _refresh_tile(self, tile: Tile) -> None:
         self._refreshed.add(tile.page_id)  # the window has shown the tiles at least once
         tile.refresh()
 
     def refresh(self) -> None:
+        self.look()
         for tile in self.tiles:
             self._refresh_tile(tile)
 

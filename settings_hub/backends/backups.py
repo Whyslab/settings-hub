@@ -64,6 +64,7 @@ class Info:
     archives: tuple[Archive, ...] = ()
     stale: bool = False  # the newest copy is older than STALE
     units: bool = True  # systemctl answered
+    installed: bool = True  # False: the unit is gone (its status file may outlive it)
     schedule_off: bool = False  # the nightly timer is not active
     check_old: bool = False  # the copies were last checked long ago, or never
 
@@ -157,7 +158,8 @@ class Backend:
             archives = ()
         units = self._systemctl_show()
         by_id = {u.get("Id", ""): u for u in units or []}
-        installed = by_id.get("bm-backup.service", {}).get("LoadState") == "loaded"
+        load_state = by_id.get("bm-backup.service", {}).get("LoadState")
+        installed = load_state == "loaded"
         if state == "missing" and not installed and units is not None:
             return Info(configured=False, status=state, units=units is not None)
         running, failed, skipped, skipped_at = [], [], [], {}
@@ -192,7 +194,7 @@ class Backend:
             archives=archives,
             check_old=state == "ok" and (checked is None or self.now() - checked > CHECK_OLD),
             stale=state == "ok" and (last is None or self.now() - last > STALE),
-            units=units is not None,
+            units=units is not None, installed=load_state != "not-found",
             schedule_off=units is not None and any(t.get("ActiveState") != "active"
                                                    for t in timers))
 

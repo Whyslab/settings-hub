@@ -94,3 +94,28 @@ def test_the_loose_pass_never_changes_an_exact_answer(monkeypatch):
     assert all(before)
     monkeypatch.setattr(search, "_loose_score", lambda *a: 1 / 0)
     assert [search.search(q) for q in queries] == before
+
+
+@pytest.mark.parametrize("query,page", [
+    ("яркасть", "power"),  # a wrong letter
+    ("громкасть", "sound"),
+    ("блютус", "network"),
+    ("bluetoth", "network"),  # a missing one
+    ("клавиатрура", "input"),  # an extra one
+    ("клваиатура", "input"),  # two swapped
+])
+def test_one_slip_in_a_word_is_forgiven(query, page):
+    found = search.search(query)
+    assert found and found[0].page_id == page, found[:3]
+
+
+@pytest.mark.parametrize("query", ["принтер", "гитара", "холодильник", "калькулятор",
+                                   "музыкант", "переводчик", "громкаст яблоко"])
+def test_forgiving_slips_does_not_invent_results(query):
+    assert search.search(query) == []
+
+
+def test_short_words_get_no_slip_and_the_first_letter_must_be_right():
+    assert search._one_slip("звук", "звук") and not search._one_slip("звак", "звук")
+    assert not search._one_slip("пкран", "экран")
+    assert not search._one_slip("грамкасть", "громкость")  # two slips

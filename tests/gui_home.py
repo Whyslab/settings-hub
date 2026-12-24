@@ -23,6 +23,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 from settings_hub import registry  # noqa: E402
+from settings_hub.controllers import attention  # noqa: E402
 from settings_hub.history import History  # noqa: E402
 from settings_hub.home import HOME, TILE_PAGES, Seg  # noqa: E402
 from settings_hub.widgets.rows import Group  # noqa: E402
@@ -52,6 +53,16 @@ def snapshot() -> dict:
 app = Gtk.Application(application_id="io.github.whyslab.SettingsHubTest",
                       flags=Gio.ApplicationFlags.NON_UNIQUE)
 app.register(None)
+asked: list = []
+
+
+def fake_sources():  # the computer the tests run on must not show in them
+    asked.append(1)
+    return tuple(sources)
+
+
+sources: list = []
+attention.sources = fake_sources
 win = Window(app, History(state_dir / "history.jsonl"), Workers(), state_dir, {})
 win.open_page("")
 spin(1.0)
@@ -85,6 +96,64 @@ r["click_look_kept"] = seg.buttons["a"].get_active() is False
 r["click_locked"] = not seg.buttons["a"].get_sensitive()
 seg.show({"a"})  # the refresh
 r["click_shown"] = seg.buttons["a"].get_active() and seg.buttons["a"].get_sensitive()
+
+# The strip over the tiles: what is said, where a click leads, gone when all is well.
+home = win.home
+opened: list = []
+keep_open, home.open_page = home.open_page, lambda *where: opened.append(list(where))
+note = attention.Note("backups", "state", "T", "D")
+home.show_attention([note, attention.Note("system", "failed", "U")])
+spin(0.3)
+r["attention_shown"] = [b.get_mapped() for b in home.attention_buttons]
+first = home.attention_buttons[0]
+first.emit("clicked")
+r["attention_opened"] = opened
+home.show_attention([note, attention.Note("system", "failed", "U")])
+r["attention_same_kept"] = home.attention_buttons[0] is first
+home.show_attention([])
+spin(0.2)
+r["attention_gone"] = not home.attention.get_visible()
+sources.append(lambda: [note])
+home.look()
+spin(0.4)
+r["attention_looked"] = bool(asked) and home.attention.get_visible()
+first = home.attention_buttons[0]
+first.grab_focus()
+home.show_attention([attention.Note("backups", "state", "T", "another detail")])
+r["attention_focus_kept"] = (home.attention_buttons[0] is not first
+                             and win.get_focus() is home.attention_buttons[0])
+sources.clear()
+home.settings.set("behavior.attention", False)
+r["attention_off"] = not home.attention.get_visible()
+home._looked([note], None)  # an answer that was on its way
+r["attention_off_late"] = not home.attention.get_visible()
+home.settings.set("behavior.attention", True)
+home.open_page = keep_open
+
+# Too narrow for four columns: two, and four again when there is room.
+r["columns"] = [home.columns]
+head = home.all_tiles["power"].top.get_first_child()
+head.grab_focus()
+win.set_default_size(700, 660)
+spin(0.8)
+r["focus_kept"] = [win.get_focus() is head]
+adj = home.widget.get_hadjustment()
+r["columns"].append(home.columns)
+r["narrow_fits"] = adj.get_upper() <= adj.get_page_size() + 1
+home._keyed["page", "wallpaper"].grab_focus()
+win.set_default_size(1040, 660)
+spin(0.8)
+r["columns"].append(home.columns)
+r["focus_kept"].append(win.get_focus() is home._keyed["page", "wallpaper"])
+win.set_default_size(700, 660)  # widened while the editor covers the tiles
+spin(0.8)
+home.edit(True)
+spin(0.3)
+win.set_default_size(1040, 660)
+spin(0.8)
+home.edit(False)
+spin(0.5)
+r["columns"].append(home.columns)
 
 # The screen tile's own two switches, fed as its controller feeds them.
 tile = win.home.all_tiles["screen-sleep"]

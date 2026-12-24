@@ -185,6 +185,7 @@ FIELDS: tuple[Field, ...] = (
     Field("appearance.own_font", "bool", True, group="appearance"),
     # ---- behavior -------------------------------------------------------
     Field("behavior.start_page", "choice", START_PAGE_HOME, choices=START_PAGES),
+    Field("behavior.attention", "bool", True),
     Field("behavior.preload_s", "int", 20, lo=0, hi=300, step=5, group="advanced"),
     Field("behavior.refresh_s", "int", 5, lo=1, hi=60, step=1, group="advanced"),
     Field("behavior.history_keep", "int", 1000, lo=100, hi=10000, step=100),

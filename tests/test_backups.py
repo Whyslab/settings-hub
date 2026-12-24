@@ -228,3 +228,11 @@ def test_the_state_row_never_says_fine_when_it_is_not(state):
     assert verdict(failed, "")[0] == strings.BK_FAILED.format(kinds="полная копия")
     off = bk.Info(**{**ok.__dict__, "units": False, "failed": ("backup",)})
     assert verdict(off, "")[0] == strings.BK_UNKNOWN
+
+
+@pytest.mark.parametrize("load,installed", [
+    ("loaded", True), ("masked", True), ("bad-setting", True), ("not-found", False)])
+def test_only_a_unit_that_is_gone_counts_as_removed(state, load, installed):
+    show = SHOW.replace("LoadState=loaded", f"LoadState={load}")
+    info = backend(state, Run(show)).probe()
+    assert info.configured and info.installed is installed

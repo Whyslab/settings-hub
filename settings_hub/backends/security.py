@@ -317,14 +317,20 @@ class Backend:
             out[key] = value
         return out
 
+    def firewall(self) -> bool | None:
+        """Is ufw on: its config says so and its service runs. None: cannot tell."""
+        conf = self.read_file(UFW_CONF)
+        enabled = parse_enabled(conf) if conf is not None else None
+        if enabled is None:
+            return None
+        return enabled and self._unit("ufw.service").get("ActiveState") in ("active", None)
+
     def probe(self) -> Info:
         info = Info(ufw=os.access(UFW, os.X_OK))  # the same one the switch runs
         if info.ufw:
-            conf = self.read_file(UFW_CONF)
-            enabled = parse_enabled(conf) if conf is not None else None
-            active = self._unit("ufw.service").get("ActiveState")
-            if enabled is not None:
-                info.firewall = enabled and active in ("active", None)
+            firewall = self.firewall()
+            if firewall is not None:
+                info.firewall = firewall
             defaults = self.read_file(UFW_DEFAULTS)
             info.input_accept = parse_input_accept(defaults) if defaults is not None else False
             rule_texts = [self.read_file(p) for p in RULE_FILES]
